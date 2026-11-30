@@ -2,9 +2,9 @@
  "sites": [
   {
    "key": "cg51v5",
-   "name": "51吃瓜[py] v9",
+   "name": "51吃瓜[py] v10",
    "type": 3,
-   "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/cg51.py?v=9",
+   "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/cg51.py?v=10",
    "ext": "",
    "searchable": 1,
    "quickSearch": 1
