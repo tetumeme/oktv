@@ -1,8 +1,14 @@
 # -*- coding: utf-8 -*-
-# 51吃瓜（51cg1）FongMi py 源 v10
-# 关键：pic.ksfwni.cn 返回的不是图片，是 AES-128-CBC/Pkcs7 加密后的图片字节
-#（站点 image.20261030.min.js 的 decryptjs 里 key/iv 硬编码）。
-# 所以封面必须经本地代理：下载密文 -> 解密 -> 按 image/* 返回，直接给 URL 只会拿到密文，任何播放器都渲染不出图。
+# 51吃瓜（51cg1）FongMi py 源 v11
+#
+# 封面图源处理（依据站点 /usr/themes/Mirages/js/7.10.0/image.20261030.min.js）：
+#   1. 列表把封面地址放在 div.blog-background 的 x-bg-loader-url 属性里；
+#   2. 该属性并不是真实可显示地址。image.js 用 Worker 取回字节后调用 decryptjs：
+#        AES.decrypt(cipher, Utf8.parse(charCodes), {iv: Utf8.parse(charCodes), mode: CBC, padding: Pkcs7})
+#      key = f5d965df75336270, iv = 97b60394abc2fbe1（均由字符码数组拼出）；
+#   3. 解密结果是图片原始字节（JPEG/GIF），再 createObjectURL 显示。
+#   所以直接给 URL、或用代理原样转发，拿到的都是密文，播放器一律渲染不出图。
+# 本源在本地代理里下载密文 -> AES-128-CBC 解密 -> 按实际文件头返回 image/*。
 import gzip
 import html as html_lib
 import json
@@ -88,6 +94,7 @@ def _tables():
     isb = [0] * 256
     for i, v in enumerate(sb):
         isb[v] = i
+    # 解密用 Td 表：Td0=[0e,09,0d,0b]，Td1/Td2/Td3 依次是它的 rotr16 / rotr24 / rotr8
     t0 = [0] * 256
     t1 = [0] * 256
     t2 = [0] * 256
@@ -97,9 +104,9 @@ def _tables():
         v = ((_gmul(s, 14) << 24) | (_gmul(s, 9) << 16) |
              (_gmul(s, 13) << 8) | _gmul(s, 11)) & 0xFFFFFFFF
         t0[i] = v
-        t1[i] = ((v >> 8) | (v << 24)) & 0xFFFFFFFF
-        t2[i] = ((v >> 16) | (v << 16)) & 0xFFFFFFFF
-        t3[i] = ((v >> 24) | (v << 8)) & 0xFFFFFFFF
+        t1[i] = ((v >> 16) | (v << 16)) & 0xFFFFFFFF
+        t2[i] = ((v >> 24) | (v << 8)) & 0xFFFFFFFF
+        t3[i] = ((v >> 8) | (v << 24)) & 0xFFFFFFFF
     return sb, isb, t0, t1, t2, t3
 
 
@@ -121,7 +128,27 @@ def _expand(key):
     return w
 
 
-RK = _expand(IMG_KEY)
+def _imc(w):
+    a0 = (w >> 24) & 255
+    a1 = (w >> 16) & 255
+    a2 = (w >> 8) & 255
+    a3 = w & 255
+    return (((_gmul(a0, 14) ^ _gmul(a1, 11) ^ _gmul(a2, 13) ^ _gmul(a3, 9)) << 24) |
+            ((_gmul(a0, 9) ^ _gmul(a1, 14) ^ _gmul(a2, 11) ^ _gmul(a3, 13)) << 16) |
+            ((_gmul(a0, 13) ^ _gmul(a1, 9) ^ _gmul(a2, 14) ^ _gmul(a3, 11)) << 8) |
+            (_gmul(a0, 11) ^ _gmul(a1, 13) ^ _gmul(a2, 9) ^ _gmul(a3, 14)))
+
+
+def _dec_key(w):
+    # 等价逆密码：中间轮密钥先过 InvMixColumns
+    d = list(w)
+    for r in range(1, 10):
+        for i in range(4):
+            d[4 * r + i] = _imc(d[4 * r + i])
+    return d
+
+
+RK = _dec_key(_expand(IMG_KEY))
 IVW = struct.unpack(">4I", IMG_IV)
 
 
@@ -160,10 +187,10 @@ def _img_decrypt(data):
         s3 = c3 ^ k[43]
         for r in range(9, 0, -1):
             b = r * 4
-            a0 = t0[s0 >> 24] ^ t1[(s3 >> 16) & 255] ^ t2[(s2 >> 8) & 255] ^ t3[s1 & 255] ^ k[b]
-            a1 = t0[s1 >> 24] ^ t1[(s0 >> 16) & 255] ^ t2[(s3 >> 8) & 255] ^ t3[s2 & 255] ^ k[b + 1]
-            a2 = t0[s2 >> 24] ^ t1[(s1 >> 16) & 255] ^ t2[(s0 >> 8) & 255] ^ t3[s3 & 255] ^ k[b + 2]
-            a3 = t0[s3 >> 24] ^ t1[(s2 >> 16) & 255] ^ t2[(s1 >> 8) & 255] ^ t3[s0 & 255] ^ k[b + 3]
+            a0 = t0[s0 >> 24] ^ t3[(s3 >> 16) & 255] ^ t1[(s2 >> 8) & 255] ^ t2[s1 & 255] ^ k[b]
+            a1 = t0[s1 >> 24] ^ t3[(s0 >> 16) & 255] ^ t1[(s3 >> 8) & 255] ^ t2[s2 & 255] ^ k[b + 1]
+            a2 = t0[s2 >> 24] ^ t3[(s1 >> 16) & 255] ^ t1[(s0 >> 8) & 255] ^ t2[s3 & 255] ^ k[b + 2]
+            a3 = t0[s3 >> 24] ^ t3[(s2 >> 16) & 255] ^ t1[(s1 >> 8) & 255] ^ t2[s0 & 255] ^ k[b + 3]
             s0, s1, s2, s3 = a0, a1, a2, a3
         d0 = ((isb[s0 >> 24] << 24) | (isb[(s3 >> 16) & 255] << 16) |
               (isb[(s2 >> 8) & 255] << 8) | isb[s1 & 255]) ^ k[0]
@@ -201,6 +228,7 @@ class Spider(BaseSpider):
         self._ctx = None
         self._resolved = False
         self._icache = {}
+        self._jmod = None
 
     def init(self, extend=""):
         cfg = {}
@@ -266,7 +294,6 @@ class Spider(BaseSpider):
             return None, ""
 
     def _raw(self, url, timeout=30):
-        # 图床不需要 Referer，先裸请求；失败再回落到带 Referer 的 _open
         try:
             req = Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
             ctx = self._ctxfeed()
@@ -288,6 +315,38 @@ class Spider(BaseSpider):
         if body is None:
             return ""
         return body.decode("utf-8", "ignore")
+
+    # ---------- 解密 ----------
+    def _java_dec(self, data):
+        mod = self._jmod
+        if mod is False:
+            return None
+        if mod is None:
+            try:
+                from java import jclass
+                mod = (jclass("javax.crypto.spec.SecretKeySpec"),
+                       jclass("javax.crypto.spec.IvParameterSpec"),
+                       jclass("javax.crypto.Cipher"))
+                self._jmod = mod
+            except Exception:
+                self._jmod = False
+                return None
+        try:
+            ks, ivs, ci = mod
+            c = ci.getInstance("AES/CBC/PKCS5Padding")
+            c.init(ci.DECRYPT_MODE, ks(IMG_KEY, "AES"), ivs(IMG_IV))
+            out = c.doFinal(data)
+            if hasattr(out, "tobytes"):
+                return out.tobytes()
+            return bytes(bytearray(out))
+        except Exception:
+            return None
+
+    def _dec(self, data):
+        r = self._java_dec(data)
+        if r:
+            return r
+        return _img_decrypt(data)
 
     # ---------- 域名 ----------
     def _resolve(self):
@@ -333,7 +392,7 @@ class Spider(BaseSpider):
         mime = _sniff(body)
         if mime is None and len(body) >= 32 and not (len(body) % 16):
             try:
-                dec = _img_decrypt(body)
+                dec = self._dec(body)
             except Exception:
                 dec = None
             if dec:
@@ -346,6 +405,17 @@ class Spider(BaseSpider):
             self._icache.clear()
         self._icache[url] = (body, mime)
         return body, mime
+
+    def _probe(self, raw):
+        if not raw:
+            return "图:无"
+        got = self._img(raw)
+        if not got:
+            b = self._raw(raw)
+            if b is None:
+                b, _ = self._open(raw, 30)
+            return "图:失败 len=%d" % (len(b) if b else -1)
+        return "图:OK %d %s" % (len(got[0]), got[1].replace("image/", ""))
 
     # ---------- 解析 ----------
     def _cfgs(self, h):
@@ -375,6 +445,7 @@ class Spider(BaseSpider):
 
     def _cards(self, h):
         out = []
+        first_raw = ""
         for seg in re.split(r'<div class="post-card" id="post-card-', h or "")[1:]:
             m = re.match(r"(\d+)", seg)
             if not m:
@@ -383,8 +454,16 @@ class Spider(BaseSpider):
             t = re.search(r'<h2 class="post-card-title"[^>]*>(.*?)</h2>', seg, re.S)
             name = self._txt(t.group(1)) if t else vid
             b = re.search(r'x-bg-loader-url="([^"]+)"', seg)
-            pic = self._pic(b.group(1)) if b else ""
-            out.append({"vod_id": vid, "vod_name": name, "vod_pic": pic, "vod_remarks": ""})
+            raw = html_lib.unescape(b.group(1)) if b else ""
+            if raw and not first_raw:
+                first_raw = raw
+            out.append({"vod_id": vid, "vod_name": name,
+                        "vod_pic": self._pic(raw), "vod_remarks": ""})
+        if out:
+            try:
+                out[0]["vod_remarks"] = self._probe(first_raw)
+            except Exception:
+                out[0]["vod_remarks"] = "图:异常"
         return out
 
     # ---------- 入口 ----------
