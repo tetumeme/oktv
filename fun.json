@@ -1,6 +1,15 @@
 {
  "sites": [
   {
+   "key": "sexkbj",
+   "name": "SexKBJ[py] v1",
+   "type": 3,
+   "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/sexkbj.py?v=1",
+   "ext": "",
+   "searchable": 1,
+   "quickSearch": 1
+  },
+  {
    "key": "cg51v5",
    "name": "51吃瓜[py] v11",
    "type": 3,
