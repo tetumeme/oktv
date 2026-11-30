@@ -1,11 +1,14 @@
 # -*- coding: utf-8 -*-
-# 51吃瓜（51cg1）FongMi 源 v9
-# 域名从 cg51.com 发布页解析；列表用 post-card，详情播放地址在 dplayer 的 data-config JSON。
+# 51吃瓜（51cg1）FongMi py 源 v10
+# 关键：pic.ksfwni.cn 返回的不是图片，是 AES-128-CBC/Pkcs7 加密后的图片字节
+#（站点 image.20261030.min.js 的 decryptjs 里 key/iv 硬编码）。
+# 所以封面必须经本地代理：下载密文 -> 解密 -> 按 image/* 返回，直接给 URL 只会拿到密文，任何播放器都渲染不出图。
 import gzip
 import html as html_lib
 import json
 import re
 import ssl
+import struct
 from urllib.parse import quote, urljoin
 from urllib.request import Request, urlopen
 
@@ -13,6 +16,10 @@ PUB = "https://cg51.com/"
 SITE = "https://avoid.sbazviql.cc"
 UA = ("Mozilla/5.0 (Linux; Android 16; PKM110 Build/BP2A.250605.015) "
       "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.7204.179 Mobile Safari/537.36")
+IMG_KEY = b"f5d965df75336270"
+IMG_IV = b"97b60394abc2fbe1"
+SITE_KEY = "cg51v5"
+IMG_EXT = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp")
 
 DEF_CATS = [
     {"type_id": "mrds", "type_name": "每日大赛"},
@@ -42,6 +49,138 @@ DEF_CATS = [
     {"type_id": "yczq", "type_name": "原创博主"},
 ]
 
+
+def _gmul(a, b):
+    p = 0
+    for _ in range(8):
+        if b & 1:
+            p ^= a
+        if a & 0x80:
+            a = ((a << 1) ^ 0x1B) & 0xFF
+        else:
+            a = (a << 1) & 0xFF
+        b >>= 1
+    return p & 0xFF
+
+
+def _tables():
+    exp = [0] * 512
+    lg = [0] * 256
+    x = 1
+    for i in range(255):
+        exp[i] = x
+        lg[x] = i
+        x ^= _gmul(x, 2)
+    for i in range(255, 512):
+        exp[i] = exp[i - 255]
+
+    def inv(a):
+        return 0 if a == 0 else exp[255 - lg[a]]
+
+    sb = [0] * 256
+    for a in range(256):
+        b = inv(a)
+        s = b
+        for _ in range(4):
+            b = ((b << 1) | (b >> 7)) & 0xFF
+            s ^= b
+        sb[a] = s ^ 0x63
+    isb = [0] * 256
+    for i, v in enumerate(sb):
+        isb[v] = i
+    t0 = [0] * 256
+    t1 = [0] * 256
+    t2 = [0] * 256
+    t3 = [0] * 256
+    for i in range(256):
+        s = isb[i]
+        v = ((_gmul(s, 14) << 24) | (_gmul(s, 9) << 16) |
+             (_gmul(s, 13) << 8) | _gmul(s, 11)) & 0xFFFFFFFF
+        t0[i] = v
+        t1[i] = ((v >> 8) | (v << 24)) & 0xFFFFFFFF
+        t2[i] = ((v >> 16) | (v << 16)) & 0xFFFFFFFF
+        t3[i] = ((v >> 24) | (v << 8)) & 0xFFFFFFFF
+    return sb, isb, t0, t1, t2, t3
+
+
+SBOX, ISB, TD0, TD1, TD2, TD3 = _tables()
+
+
+def _expand(key):
+    w = list(struct.unpack(">4I", key))
+    rc = 1
+    for i in range(4, 44):
+        t = w[i - 1]
+        if i % 4 == 0:
+            t = ((t << 8) | (t >> 24)) & 0xFFFFFFFF
+            t = ((SBOX[t >> 24] << 24) | (SBOX[(t >> 16) & 255] << 16) |
+                 (SBOX[(t >> 8) & 255] << 8) | SBOX[t & 255])
+            t ^= rc << 24
+            rc = _gmul(rc, 2)
+        w.append(w[i - 4] ^ t)
+    return w
+
+
+RK = _expand(IMG_KEY)
+IVW = struct.unpack(">4I", IMG_IV)
+
+
+def _sniff(b):
+    if not b:
+        return None
+    if b[:2] == b"\xff\xd8":
+        return "image/jpeg"
+    if b[:4] == b"GIF8":
+        return "image/gif"
+    if b[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if b[:4] == b"RIFF" and b[8:12] == b"WEBP":
+        return "image/webp"
+    if b[:2] == b"BM":
+        return "image/bmp"
+    return None
+
+
+def _img_decrypt(data):
+    n = len(data)
+    if n < 32 or (n % 16):
+        return None
+    out = bytearray(n)
+    k = RK
+    t0, t1, t2, t3 = TD0, TD1, TD2, TD3
+    isb = ISB
+    p0, p1, p2, p3 = IVW
+    unpack = struct.unpack_from
+    pack = struct.pack_into
+    for off in range(0, n, 16):
+        c0, c1, c2, c3 = unpack(">4I", data, off)
+        s0 = c0 ^ k[40]
+        s1 = c1 ^ k[41]
+        s2 = c2 ^ k[42]
+        s3 = c3 ^ k[43]
+        for r in range(9, 0, -1):
+            b = r * 4
+            a0 = t0[s0 >> 24] ^ t1[(s3 >> 16) & 255] ^ t2[(s2 >> 8) & 255] ^ t3[s1 & 255] ^ k[b]
+            a1 = t0[s1 >> 24] ^ t1[(s0 >> 16) & 255] ^ t2[(s3 >> 8) & 255] ^ t3[s2 & 255] ^ k[b + 1]
+            a2 = t0[s2 >> 24] ^ t1[(s1 >> 16) & 255] ^ t2[(s0 >> 8) & 255] ^ t3[s3 & 255] ^ k[b + 2]
+            a3 = t0[s3 >> 24] ^ t1[(s2 >> 16) & 255] ^ t2[(s1 >> 8) & 255] ^ t3[s0 & 255] ^ k[b + 3]
+            s0, s1, s2, s3 = a0, a1, a2, a3
+        d0 = ((isb[s0 >> 24] << 24) | (isb[(s3 >> 16) & 255] << 16) |
+              (isb[(s2 >> 8) & 255] << 8) | isb[s1 & 255]) ^ k[0]
+        d1 = ((isb[s1 >> 24] << 24) | (isb[(s0 >> 16) & 255] << 16) |
+              (isb[(s3 >> 8) & 255] << 8) | isb[s2 & 255]) ^ k[1]
+        d2 = ((isb[s2 >> 24] << 24) | (isb[(s1 >> 16) & 255] << 16) |
+              (isb[(s0 >> 8) & 255] << 8) | isb[s3 & 255]) ^ k[2]
+        d3 = ((isb[s3 >> 24] << 24) | (isb[(s2 >> 16) & 255] << 16) |
+              (isb[(s1 >> 8) & 255] << 8) | isb[s0 & 255]) ^ k[3]
+        pack(">4I", out, off, d0 ^ p0, d1 ^ p1, d2 ^ p2, d3 ^ p3)
+        p0, p1, p2, p3 = c0, c1, c2, c3
+    pad = out[-1]
+    if 1 <= pad <= 16:
+        del out[-pad:]
+    return bytes(out)
+
+
 try:
     from base.spider import Spider as BaseSpider
 except Exception:
@@ -61,6 +200,7 @@ class Spider(BaseSpider):
         self._last = ""
         self._ctx = None
         self._resolved = False
+        self._icache = {}
 
     def init(self, extend=""):
         cfg = {}
@@ -125,6 +265,24 @@ class Spider(BaseSpider):
         except Exception:
             return None, ""
 
+    def _raw(self, url, timeout=30):
+        # 图床不需要 Referer，先裸请求；失败再回落到带 Referer 的 _open
+        try:
+            req = Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
+            ctx = self._ctxfeed()
+            if ctx:
+                resp = urlopen(req, timeout=timeout, context=ctx)
+            else:
+                resp = urlopen(req, timeout=timeout)
+            body = resp.read()
+            try:
+                resp.close()
+            except Exception:
+                pass
+            return body
+        except Exception:
+            return None
+
     def _get(self, url, timeout=20):
         body, _ = self._open(url, timeout)
         if body is None:
@@ -151,21 +309,45 @@ class Spider(BaseSpider):
         m = re.match(r"(https?://[^/]+)", self._last or "")
         return m.group(1) if m else fallback
 
-    # ---------- 解析 ----------
+    # ---------- 封面 ----------
     def _pic(self, url):
         if not url:
             return ""
+        u = html_lib.unescape(url).strip()
+        if not u.lower().startswith("http"):
+            return ""
         try:
-            u = self.getProxyUrl({"url": url})
-            if u and u.startswith("http"):
-                return u
+            return ("http://127.0.0.1:9978/proxy?do=py&siteKey=%s&url=%s"
+                    % (SITE_KEY, quote(u, safe="")))
         except Exception:
-            pass
-        try:
-            return "http://127.0.0.1:9978/proxy?do=py&siteKey=cg51v5&url=" + quote(url, safe="")
-        except Exception:
-            return url
+            return u
 
+    def _img(self, url):
+        if url in self._icache:
+            return self._icache[url]
+        body = self._raw(url)
+        if body is None:
+            body, _ = self._open(url, 30)
+        if body is None:
+            return None
+        mime = _sniff(body)
+        if mime is None and len(body) >= 32 and not (len(body) % 16):
+            try:
+                dec = _img_decrypt(body)
+            except Exception:
+                dec = None
+            if dec:
+                m2 = _sniff(dec)
+                if m2:
+                    body, mime = dec, m2
+        if mime is None:
+            return None
+        if len(self._icache) > 80:
+            self._icache.clear()
+        self._icache[url] = (body, mime)
+        return body, mime
+
+    # ---------- 解析 ----------
     def _cfgs(self, h):
         out = []
         for m in re.finditer(r"""data-config=(["'])""", h or ""):
@@ -201,7 +383,7 @@ class Spider(BaseSpider):
             t = re.search(r'<h2 class="post-card-title"[^>]*>(.*?)</h2>', seg, re.S)
             name = self._txt(t.group(1)) if t else vid
             b = re.search(r'x-bg-loader-url="([^"]+)"', seg)
-            pic = self._pic(html_lib.unescape(b.group(1))) if b else ""
+            pic = self._pic(b.group(1)) if b else ""
             out.append({"vod_id": vid, "vod_name": name, "vod_pic": pic, "vod_remarks": ""})
         return out
 
@@ -299,7 +481,7 @@ class Spider(BaseSpider):
             return {"parse": 0, "jx": 0, "playUrl": "", "url": u, "header": header}
         return {"parse": 1, "jx": 0, "playUrl": "", "url": u, "header": header}
 
-    # ---------- 代理（备用） ----------
+    # ---------- 代理 ----------
     def proxy(self, param):
         return self.localProxy(param)
 
@@ -309,6 +491,12 @@ class Spider(BaseSpider):
         target = str(param.get("url") or "").strip()
         if not target:
             return [404, "text/plain", b"Not Found", {}]
+        path = target.split("?")[0].lower()
+        if path.endswith(IMG_EXT):
+            got = self._img(target)
+            if got:
+                return [200, got[1], got[0], {"Content-Type": got[1]}]
+            return [502, "text/plain", b"image failed", {}]
         body, ctype = self._open(target, 30)
         if body is None:
             return [502, "text/plain", b"upstream failed", {}]
@@ -323,14 +511,5 @@ class Spider(BaseSpider):
                 else:
                     out.append(line)
             return [200, "application/vnd.apple.mpegurl", "\n".join(out).encode("utf-8"), {}]
-        path = target.split("?")[0].lower()
-        mime = ctype or "application/octet-stream"
-        if path.endswith(".jpg") or path.endswith(".jpeg"):
-            mime = "image/jpeg"
-        elif path.endswith(".png"):
-            mime = "image/png"
-        elif path.endswith(".gif"):
-            mime = "image/gif"
-        elif path.endswith(".webp"):
-            mime = "image/webp"
+        mime = _sniff(body) or ctype or "application/octet-stream"
         return [200, mime, body, {}]
