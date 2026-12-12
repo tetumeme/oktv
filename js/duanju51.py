@@ -1,20 +1,18 @@
 # -*- coding: utf-8 -*-
 """51短剧（blue.xdrgcewe.cc）Python 点播源 — 自建维护版。
-
-上游 clun.top/js/ss/51短剧.py 已 404；GitHub 上游那份按旧 Nuxt 结构解析
-（/play/{id}/{n}/ + __NUXT_DATA__ + data-xpch 卡片），现站换成 hg-51 皮肤
-（与黄果剧场同源体系），旧正则全部失配。现站结构（2026-11 实测）：
-  分类：/ai-duanju/ /ai-manju/ /ai-huanlian/ /ai-mogai/，分页 /{page}/
-  搜索：/search/video/{关键词}/
-  详情：/video/{id}/ ，h1 标题、og:image 封面、播放数据在
-        <article class="hg-play__slide" data-play-id="{id}" data-play-src="{m3u8}">
-卡片：<div class="hg-drama-card"> 内 a.hg-drama-card__cover-link[href=/video/{id}/]、
-      img 的 data-src 才是真图（src 是占位 svg）、span.hg-drama-card__episode（全N集）
-播放：data-play-src 直接是带 auth_key 的 m3u8 直链（HTML 里是 &amp;，需 unescape），
-      playerContent 直连返回。
+2026-12 站点改版：播放地址不再写进 HTML（服务端已移除 data-play-src，JS 改为请求 API）。
+新版链路（2026-12-12 实测）：
+  详情 /video/{id}/ ：h1 标题、og:description 简介、封面 /share/video/{id}/cover
+  集数：页面内嵌 JSON 的 "episode":"更新至10集"，或 og:description 里的「全10集」
+  播放：GET /api/videos/{id}/play?ep={n}&page_texts=0  ->  data.video_url
+        返回 hls.ohjzmm.cn 的 m3u8（带 auth_key；分片 AES-128，key 在 mts.hhjd.mobi）
+        playerContent 每次现取，避免 auth_key 过期。
+分类 /ai-duanju/ /ai-manju/ /ai-huanlian/ /ai-mogai/，分页 /{page}/，搜索 /search/video/{kw}/
+卡片 <div class="hg-drama-card">，封面统一走 /share/video/{id}/cover
 """
 
 import html as html_lib
+import json
 import re
 import ssl
 from urllib.parse import quote
@@ -163,6 +161,17 @@ class Spider(BaseSpider):
         return {"list": cards, "page": 1, "pagecount": 1,
                 "limit": len(cards), "total": len(cards)}
 
+    def _play_url(self, vid, ep):
+        t = self._get("/api/videos/%s/play?ep=%d&page_texts=0" % (vid, ep))
+        if not t:
+            return ""
+        try:
+            o = json.loads(t)
+        except Exception:
+            return ""
+        d = o.get("data") if isinstance(o.get("data"), dict) else {}
+        return str(d.get("video_url") or "")
+
     def detailContent(self, ids):
         vid = str(ids[0]) if ids else ""
         if not vid:
@@ -184,14 +193,23 @@ class Spider(BaseSpider):
                 desc = self._clean(dm.group(1))
         if desc:
             desc = re.sub(r"[….、，\s]*免费在线观看[\s\S]*$", "", desc).strip()
-        eps = []
-        seen = set()
-        for sm in re.finditer(r'data-play-src="([^"]+)"', h or ""):
-            src = html_lib.unescape(sm.group(1))
-            if not src.startswith("http") or src in seen:
-                continue
-            seen.add(src)
-            eps.append(("第%d集" % (len(eps) + 1), src))
+        total = 0
+        for pat in (r'&#34;episode&#34;\s*:\s*&#34;[^&]{0,14}?(\d+)\s*集',
+                    r'全\s*(\d+)\s*集',
+                    r'更新至\s*(\d+)\s*集'):
+            em = re.search(pat, h or "")
+            if em:
+                try:
+                    total = int(em.group(1))
+                except Exception:
+                    total = 0
+                if total > 0:
+                    break
+        if total <= 0:
+            total = 1
+        if total > 300:
+            total = 300
+        eps = [("第%d集" % i, "dj51:%s:%d" % (vid, i)) for i in range(1, total + 1)]
         return {"list": [{
             "vod_id": vid,
             "vod_name": name,
@@ -206,6 +224,13 @@ class Spider(BaseSpider):
         u = html_lib.unescape(str(id or ""))
         if "$" in u:
             u = u.split("$")[-1]
+        m = re.match(r"^dj51:(\d+):(\d+)$", u)
+        if m:
+            url = self._play_url(m.group(1), int(m.group(2)))
+            if url:
+                return {"parse": 0, "jx": 0, "playUrl": "", "url": url,
+                        "header": {"User-Agent": UA, "Referer": self.host + "/"}}
+            return {"parse": 0, "jx": 0, "playUrl": "", "msg": "取播放地址失败"}
         if u.startswith("http"):
             return {"parse": 0, "jx": 0, "playUrl": "", "url": u,
                     "header": {"User-Agent": UA, "Referer": self.host + "/"}}
