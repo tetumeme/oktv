@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-# -*- coding: utf-8 -*-
 # 911爆料网（blw66.com）FongMi py 源 v1
 #
 # 站点 Typecho + Mirages（与 51吃瓜同系）：
