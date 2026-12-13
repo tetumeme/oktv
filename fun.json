@@ -2,9 +2,9 @@
  "sites": [
   {
    "key": "xhamster",
-   "name": "xHamster[py] v1",
+   "name": "xHamster[py] v2",
    "type": 3,
-   "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/xhamster.py?v=1",
+   "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/xhamster.py?v=2",
    "ext": "",
    "searchable": 1,
    "quickSearch": 1
