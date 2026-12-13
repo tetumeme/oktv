@@ -534,6 +534,12 @@ class Spider(BaseSpider):
             if not m:
                 continue
             vid = m.group(1)
+            ci = seg.find("post-card-info")
+            if ci >= 0:
+                st2 = seg.find(">", ci)
+                ce2 = seg.find("</div>", st2)
+                if st2 > 0 and ce2 > st2 and not self._txt(seg[st2 + 1:ce2]):
+                    continue
             t = re.search(r'<[hH]2[^>]*class=\x22post-card-title\x22[^>]*>(.*?)</[hH]2>', seg, re.S)
             name = self._txt(t.group(1)) if t else vid
             name = re.sub(r'^(热搜|置顶|HOT)\s*', '', name).strip()
