@@ -234,6 +234,43 @@ class Spider(BaseSpider):
             return seg
         return ""
 
+    def _variants(self, master):
+        h = self._get(master)
+        if not h:
+            return []
+        base = master.rsplit("/", 1)[0] + "/"
+        lines = [x.strip() for x in h.replace(chr(13), chr(10)).split(chr(10))]
+        found = []
+        for i in range(len(lines)):
+            l = lines[i]
+            if not l.startswith("#EXT-X-STREAM-INF"):
+                continue
+            j = i + 1
+            while j < len(lines) and not lines[j]:
+                j += 1
+            if j >= len(lines):
+                continue
+            uri = lines[j]
+            if not uri or uri.startswith("#"):
+                continue
+            res = 0
+            k = l.find("RESOLUTION=")
+            if k >= 0:
+                rv = l[k + 11:].split(",")[0].strip()
+                if "x" in rv:
+                    try:
+                        res = int(rv.split("x")[-1])
+                    except Exception:
+                        res = 0
+            name = (str(res) + "p") if res else "auto"
+            u = uri if uri.startswith("http") else base + uri
+            found.append((res, name, u))
+        found.sort(key=lambda x: x[0], reverse=True)
+        out = []
+        for r in found:
+            out.append({"n": r[1], "v": r[2]})
+        return out
+
     def _cards(self, thumbs):
         out = []
         seen = set()
@@ -386,8 +423,12 @@ class Spider(BaseSpider):
                 h = self._get("/videos/" + slug, referer=self.host + "/")
                 s = self._stream(h)
                 if s:
-                    return {"parse": 0, "jx": 0, "playUrl": "", "url": s,
-                            "header": {"User-Agent": UA, "Referer": self.host + "/"}}
+                    vals = self._variants(s)
+                    hdr = {"User-Agent": UA, "Referer": self.host + "/"}
+                    if vals:
+                        return {"parse": 0, "jx": 0, "playUrl": "",
+                                "url": {"values": vals, "position": 0}, "header": hdr}
+                    return {"parse": 0, "jx": 0, "playUrl": "", "url": s, "header": hdr}
             return {"parse": 0, "jx": 0, "playUrl": "", "url": "",
                     "msg": "没有取到播放地址 " + u, "header": {}}
         if u.startswith("http"):
