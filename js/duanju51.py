@@ -3,7 +3,7 @@
 2026-12 站点改版：播放地址不再写进 HTML（服务端已移除 data-play-src，JS 改为请求 API）。
 新版链路（2026-12-12 实测）：
   详情 /video/{id}/ ：h1 标题、og:description 简介、封面 /share/video/{id}/cover
-  集数：页面内嵌 JSON 的 "episode":"更新至10集"，或 og:description 里的「全10集」
+  集数/简介：页面内嵌 JSON 的 "episode":"更新至10集" 与 "desc":"…完整简介…"；og:description 只有 70 字、还带「全N集，X月X日更新。」前缀，是残缺版
   播放：GET /api/videos/{id}/play?ep={n}&page_texts=0  ->  data.video_url
         返回 hls.ohjzmm.cn 的 m3u8（带 auth_key；分片 AES-128，key 在 mts.hhjd.mobi）
         playerContent 每次现取，避免 auth_key 过期。
@@ -184,15 +184,24 @@ class Spider(BaseSpider):
         name = self._clean(m.group(1)) if m else vid
         pic = HOST + "/share/video/" + vid + "/cover"
         desc = ""
-        dm = re.search(r'property="og:description" content="([^"]*)"', h or "")
-        if dm:
-            desc = self._clean(dm.group(1))
+        h2 = html_lib.unescape(h or "")
+        for dm in re.finditer(r'"desc"\s*:\s*"([^"]{4,3000})"', h2):
+            tail = h2[dm.end():dm.end() + 700]
+            if ('"id"' in tail) and (('"%s"' % vid) in tail):
+                desc = dm.group(1).strip()
+                break
         if not desc:
-            dm = re.search(r'name="description" content="([^"]*)"', h or "")
+            dm = re.search(r'"desc"\s*:\s*"([^"]{4,3000})"', h2)
+            if dm:
+                desc = dm.group(1).strip()
+        if not desc:
+            dm = re.search(r'property="og:description" content="([^"]*)"', h or "")
+            if not dm:
+                dm = re.search(r'name="description" content="([^"]*)"', h or "")
             if dm:
                 desc = self._clean(dm.group(1))
-        if desc:
-            desc = re.sub(r"[….、，\s]*免费在线观看[\s\S]*$", "", desc).strip()
+                desc = re.sub(r"^.*?全\s*\d+\s*集[，,][^。]{0,20}。", "", desc).strip()
+                desc = re.sub(r"[….、，\s]*免费在线观看[\s\S]*$", "", desc).strip()
         total = 0
         for pat in (r'&#34;episode&#34;\s*:\s*&#34;[^&]{0,14}?(\d+)\s*集',
                     r'全\s*(\d+)\s*集',
