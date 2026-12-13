@@ -447,7 +447,86 @@ class Spider(BaseSpider):
         s = html_lib.unescape(s)
         return re.sub(r"\s+", " ", s).strip()
 
+    def _strip_ads(self, h):
+        h = h or ""
+        out = []
+        i = 0
+        while True:
+            a = h.find("<article class=" + chr(34) + "ad-item", i)
+            if a < 0:
+                out.append(h[i:])
+                break
+            out.append(h[i:a])
+            b = h.find("</article>", a)
+            if b < 0:
+                break
+            i = b + 10
+        return "".join(out)
+
+    def _medias(self, h):
+        h = h or ""
+        out = []
+        pos = 0
+        while True:
+            i = h.find("data-config=", pos)
+            if i < 0:
+                break
+            st = h.find("{", i)
+            if st < 0:
+                break
+            depth = 0
+            j = st
+            while j < len(h):
+                c = h[j]
+                if c == "{":
+                    depth += 1
+                elif c == "}":
+                    depth -= 1
+                    if depth <= 0:
+                        break
+                j += 1
+            raw = h[st:j + 1]
+            pos = j + 1
+            name = ""
+            k = h.rfind("<h2", max(0, i - 4000), i)
+            if k >= 0:
+                gt = h.find(">", k)
+                e = h.find("</h2>", gt)
+                if gt > 0 and e > gt and e < i:
+                    name = self._txt(h[gt + 1:e])
+            if not name:
+                k2 = h.rfind("data-video_title=" + chr(34), max(0, i - 4000), i)
+                if k2 >= 0:
+                    a2 = k2 + 18
+                    b2 = h.find(chr(34), a2)
+                    if b2 > a2:
+                        name = self._txt(h[a2:b2])
+            if not name:
+                name = "视频%d" % (len(out) + 1)
+            if len(name) > 60:
+                name = name[:60]
+            lines = []
+            try:
+                jj = json.loads(html_lib.unescape(raw))
+            except Exception:
+                jj = {}
+            if isinstance(jj, dict):
+                vv = jj.get("video") if isinstance(jj.get("video"), dict) else {}
+                for it in (vv.get("urls") or []):
+                    if not isinstance(it, dict):
+                        continue
+                    uu = str(it.get("url") or "").strip()
+                    if uu and uu not in [x[1] for x in lines]:
+                        lines.append((str(it.get("name") or "").strip(), uu))
+                u0 = str(jj.get("url") or vv.get("url") or "").strip()
+                if u0 and u0 not in [x[1] for x in lines]:
+                    lines.append(("主力", u0))
+            if lines:
+                out.append((name, lines))
+        return out
+
     def _cards(self, h):
+        h = self._strip_ads(h)
         out = []
         first_raw = ""
         for seg in re.split(r'<div class="post-card" id="post-card-', h or "")[1:]:
@@ -631,10 +710,17 @@ class Spider(BaseSpider):
         desc = self._desc(h)
         if not desc:
             desc = self._meta(h, "description")
-        lines = self._lines(h)
-        if not lines:
-            return {'list': [], 'msg': '无播放地址 len=%d cfg=%d' % (len(h), len(self._cfgs(h)))}
-        play = "播放$blw" + vid
+        medias = self._medias(h)
+        if not medias:
+            return {"list": [], "msg": "无播放地址 len=%d cfg=%d" % (len(h), len(self._cfgs(h)))}
+        eps = []
+        for ix in range(len(medias)):
+            nm = medias[ix][0] or ("视频%d" % (ix + 1))
+            nm = nm.replace("$", " ").replace("#", " ").strip()
+            if not nm:
+                nm = "视频%d" % (ix + 1)
+            eps.append("%s$blw%s_%d" % (nm, vid, ix))
+        play = "#".join(eps)
         return {'list': [{
             'vod_id': vid,
             'vod_name': name or vid,
@@ -650,19 +736,30 @@ class Spider(BaseSpider):
             u = u.split("$")[-1]
         header = {"User-Agent": UA}
         vid = ""
+        idx = 0
         i = u.find("blw")
         if i >= 0:
             j = i + 3
             while j < len(u) and u[j].isdigit():
                 j += 1
             vid = u[i + 3:j]
+            if j < len(u) and u[j:j + 1] == "_":
+                k2 = j + 1
+                while k2 < len(u) and u[k2].isdigit():
+                    k2 += 1
+                try:
+                    idx = int(u[j + 1:k2])
+                except Exception:
+                    idx = 0
         if not vid:
             return {"parse": 1, "jx": 0, "playUrl": "", "url": u, "header": header}
         self.host = self._resolve()
-        lines = self._lines(self._get("%s/archives/%s/" % (self.host, vid)))
-        if not lines:
-            return {"parse": 0, "jx": 0, "playUrl": "", "url": "",
-                    "msg": "没有取到播放地址 " + vid, "header": header}
+        medias = self._medias(self._get("%s/archives/%s/" % (self.host, vid)))
+        if not medias:
+            return {"parse": 0, "jx": 0, "playUrl": "", "url": "", "msg": "没有取到播放地址 " + vid, "header": header}
+        if idx < 0 or idx >= len(medias):
+            idx = 0
+        lines = medias[idx][1]
         for it in lines[:4]:
             body = None
             try:
@@ -677,7 +774,7 @@ class Spider(BaseSpider):
             else:
                 if str(body)[:64].find("#EXTM3U") >= 0:
                     return {"parse": 0, "jx": 0, "playUrl": "", "url": it[1], "header": header}
-        return {"parse": 0, "jx": 0, "playUrl": "", "url": lines[0][1], "header": header}
+        return {"parse": 0, "jx": 0, "playUrl": "", "url": lines[0][1] if lines else "", "header": header}
     def proxy(self, param):
         return self.localProxy(param)
 
