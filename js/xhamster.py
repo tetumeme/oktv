@@ -263,7 +263,12 @@ class Spider(BaseSpider):
                     except Exception:
                         res = 0
             name = (str(res) + "p") if res else "auto"
-            u = uri if uri.startswith("http") else base + uri
+            if uri.startswith("//"):
+                u = "https:" + uri
+            elif uri.startswith("http"):
+                u = uri
+            else:
+                u = base + uri
             found.append((res, name, u))
         found.sort(key=lambda x: x[0], reverse=True)
         out = []
