@@ -528,6 +528,73 @@ class Spider(BaseSpider):
                 out.append(('线路%d' % (len(out) + 1), u0))
         return out
 
+    def _meta(self, h, key):
+        h = h or ""
+        q = chr(34)
+        k = h.find("name=" + q + key + q)
+        if k < 0:
+            return ""
+        k = h.find("content=" + q, k)
+        if k < 0:
+            return ""
+        a = k + 8
+        b = h.find(q, a)
+        if b < 0:
+            return ""
+        return html_lib.unescape(h[a:b]).strip()
+
+    def _desc(self, h):
+        h = h or ""
+        i = h.find("itemprop=" + chr(34) + "articleBody" + chr(34))
+        if i < 0:
+            i = h.find("class=" + chr(34) + "post-content" + chr(34))
+        if i < 0:
+            return ""
+        j = h.find("article-action-row", i)
+        if j < 0:
+            j = h.find("xqbj-rank-title", i)
+        if j < 0:
+            j = h.find("content-copyright", i)
+        seg = h[i:j] if j > i else h[i:i + 20000]
+        low = seg.lower()
+        out = []
+        k = 0
+        while True:
+            a1 = low.find("<p", k)
+            a2 = low.find("<h2", k)
+            if a1 < 0:
+                a = a2
+            elif a2 < 0:
+                a = a1
+            else:
+                a = a1 if a1 < a2 else a2
+            if a < 0:
+                break
+            tag = "h2" if low[a:a + 3] == "<h2" else "p"
+            close = low.find("</" + tag + ">", a)
+            if close < 0:
+                break
+            inner = seg[a:close]
+            gt = inner.find(">")
+            if gt >= 0:
+                inner = inner[gt + 1:]
+            k = close + len(tag) + 3
+            il = inner.lower()
+            if "<a " in il or "<img" in il or "<iframe" in il or "<video" in il or "<script" in il:
+                continue
+            t = self._txt(inner)
+            if not t:
+                continue
+            if "点击" in t:
+                continue
+            if ("最新吃瓜地址" in t) or ("永久回家地址" in t) or ("回家邮箱" in t) or ("浏览器打开" in t) or ("支持我们" in t) or ("下载官方APP" in t):
+                continue
+            out.append(t)
+            if t.startswith("关键词"):
+                break
+        if len(out) > 1 and len(out[-1]) <= 40 and ("。" not in out[-1]) and ("，" not in out[-1]) and (not out[-1].startswith("关键词")):
+            out = out[:-1]
+        return chr(10).join(out).strip()
     def _dpic(self, h):
         for c in self._cfgs(h):
             try:
@@ -561,15 +628,13 @@ class Spider(BaseSpider):
                 name = re.split(r'\s*[-|]\s*', html_lib.unescape(m.group(1)))[0]
         name = (name or '').replace('$', ' ').replace('#', ' ').strip()
 
-        desc = ''
-        m = re.search(r'<meta name=\x22description\x22 content=\x22([^\x22]*)\x22', h)
-        if m:
-            desc = html_lib.unescape(m.group(1)).strip()
-
+        desc = self._desc(h)
+        if not desc:
+            desc = self._meta(h, "description")
         lines = self._lines(h)
         if not lines:
             return {'list': [], 'msg': '无播放地址 len=%d cfg=%d' % (len(h), len(self._cfgs(h)))}
-        play = '#'.join(['%s$blw%s_%d' % (n, vid, i) for i, (n, u) in enumerate(lines)])
+        play = "播放$blw" + vid
         return {'list': [{
             'vod_id': vid,
             'vod_name': name or vid,
@@ -580,22 +645,39 @@ class Spider(BaseSpider):
         }]}
 
     def playerContent(self, flag, id, vipFlags=None):
-        u = str(id or '')
-        header = {'User-Agent': UA}
-        m = re.match(r'^blw(\d+)_(\d+)$', u)
-        if m:
-            vid = m.group(1)
-            idx = int(m.group(2))
-            self.host = self._resolve()
-            lines = self._lines(self._get('%s/archives/%s/' % (self.host, vid)))
-            if lines:
-                if idx >= len(lines):
-                    idx = 0
-                return {'parse': 0, 'jx': 0, 'playUrl': '', 'url': lines[idx][1], 'header': header}
-            return {'parse': 0, 'jx': 0, 'playUrl': '', 'msg': '取播放地址失败'}
-        return {'parse': 0, 'jx': 0, 'playUrl': '', 'url': u, 'header': header}
-
-    # ---------- 代理 ----------
+        u = str(id or "")
+        if "$" in u:
+            u = u.split("$")[-1]
+        header = {"User-Agent": UA}
+        vid = ""
+        i = u.find("blw")
+        if i >= 0:
+            j = i + 3
+            while j < len(u) and u[j].isdigit():
+                j += 1
+            vid = u[i + 3:j]
+        if not vid:
+            return {"parse": 1, "jx": 0, "playUrl": "", "url": u, "header": header}
+        self.host = self._resolve()
+        lines = self._lines(self._get("%s/archives/%s/" % (self.host, vid)))
+        if not lines:
+            return {"parse": 0, "jx": 0, "playUrl": "", "url": "",
+                    "msg": "没有取到播放地址 " + vid, "header": header}
+        for it in lines[:4]:
+            body = None
+            try:
+                body, _ct = self._open(it[1], 6, referer=self.host + "/")
+            except Exception:
+                body = None
+            if not body:
+                continue
+            if isinstance(body, bytes):
+                if body[:64].find(b"#EXTM3U") >= 0:
+                    return {"parse": 0, "jx": 0, "playUrl": "", "url": it[1], "header": header}
+            else:
+                if str(body)[:64].find("#EXTM3U") >= 0:
+                    return {"parse": 0, "jx": 0, "playUrl": "", "url": it[1], "header": header}
+        return {"parse": 0, "jx": 0, "playUrl": "", "url": lines[0][1], "header": header}
     def proxy(self, param):
         return self.localProxy(param)
 
