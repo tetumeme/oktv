@@ -188,6 +188,26 @@ class Spider(BaseSpider):
         media = j.get("media") or {}
         return str(media.get("stream") or "")
 
+    @staticmethod
+    def _summ(h):
+        h = h or ""
+        i = h.find("watch__desc-text")
+        if i < 0:
+            return ""
+        gt = h.find(">", i)
+        e = h.find("</p>", gt)
+        if gt < 0 or e <= gt:
+            return ""
+        t = h[gt + 1:e]
+        t = t.replace("&lt;br /&gt;", chr(10)).replace("&lt;br/&gt;", chr(10)).replace("&lt;br&gt;", chr(10))
+        t = t.replace("&amp;", "&").replace("&quot;", chr(34)).replace("&#039;", chr(39)).replace("&nbsp;", " ")
+        lines = []
+        for one in t.split(chr(10)):
+            one = one.strip()
+            if one:
+                lines.append(one)
+        return chr(10).join(lines)
+
     def detailContent(self, ids):
         vid = str(ids[0]) if ids else ""
         if not vid:
@@ -220,6 +240,8 @@ class Spider(BaseSpider):
             if stream:
                 break
         info = []
+        meta = {}
+        summary = self._summ(h)
         for _im in re.finditer(r"<dt>([^<]{1,20})</dt>\s*<dd[^>]*>([\s\S]{0,400}?)</dd>", h):
             _ik = self._clean(_im.group(1))
             _iraw = _im.group(2)
@@ -227,6 +249,7 @@ class Spider(BaseSpider):
             _iv = " · ".join(self._clean(x) for x in _chips) if _chips else self._clean(_iraw)
             if _ik and _iv:
                 info.append("%s：%s" % (_ik, _iv))
+                meta[_ik] = _iv
         # 同一番号的其他版本（如「无码泄露」）也挂进选集
         plays = []
         if stream:
@@ -254,6 +277,26 @@ class Spider(BaseSpider):
                         break
         url = "#".join(nm + "$" + u for nm, u in plays)
 
+        body_text = chr(10).join(([summary] if summary else []) + info)
+        acts = []
+        maker = ""
+        for _k in ("代码", "演员", "制作商"):
+            _v = meta.get(_k) or ""
+            if not _v:
+                continue
+            for _one in _v.split(" · "):
+                _one = _one.strip()
+                if not _one:
+                    continue
+                try:
+                    _lk = self.link(_one, {"name": _one})
+                except Exception:
+                    _lk = _one
+                if _k == "制作商":
+                    maker = _lk
+                else:
+                    acts.append(_lk)
+        acts_s = " · ".join(acts)
         diag = "h=%d code=%d" % (len(h), len(codes))
         if not plays:
             diag = diag + " resp=" + self._clean(resp)[:90]
@@ -262,7 +305,9 @@ class Spider(BaseSpider):
             "vod_name": title or vid,
             "vod_pic": pic,
             "vod_remarks": "" if plays else diag,
-            "vod_content": "\n".join(info),
+            "vod_content": body_text,
+            "vod_actor": acts_s,
+            "vod_director": maker,
             "vod_play_from": "123AV",
             "vod_play_url": url,
         }]}
