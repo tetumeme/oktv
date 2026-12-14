@@ -278,25 +278,17 @@ class Spider(BaseSpider):
         url = "#".join(nm + "$" + u for nm, u in plays)
 
         body_text = chr(10).join(([summary] if summary else []) + info)
-        acts = []
-        maker = ""
-        for _k in ("代码", "演员", "制作商"):
-            _v = meta.get(_k) or ""
-            if not _v:
-                continue
-            for _one in _v.split(" · "):
-                _one = _one.strip()
-                if not _one:
-                    continue
-                try:
-                    _lk = self.link(_one, {"name": _one})
-                except Exception:
-                    _lk = _one
-                if _k == "制作商":
-                    maker = _lk
-                else:
-                    acts.append(_lk)
-        acts_s = " · ".join(acts)
+        code_v = meta.get("代码") or ""
+        actor_v = meta.get("演员") or ""
+        maker_v = meta.get("制作商") or ""
+        acts_s = " · ".join([x for x in (code_v, actor_v) if x])
+        maker = maker_v
+        tip = []
+        for one in (code_v, actor_v, maker_v):
+            if one and one not in tip:
+                tip.append(one)
+        if tip:
+            body_text = body_text + chr(10) + "（可搜索：" + " / ".join(tip) + "）"
         diag = "h=%d code=%d" % (len(h), len(codes))
         if not plays:
             diag = diag + " resp=" + self._clean(resp)[:90]
