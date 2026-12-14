@@ -1,6 +1,15 @@
 {
  "sites": [
   {
+   "key": "jable",
+   "name": "Jable[js] v1",
+   "type": 3,
+   "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/jable.user.js?v=1",
+   "ext": "",
+   "searchable": 1,
+   "quickSearch": 1
+  },
+  {
    "key": "xhamster",
    "name": "xHamster[py] v3",
    "type": 3,
