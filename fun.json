@@ -1,6 +1,15 @@
 {
  "sites": [
   {
+   "key": "wbbb",
+   "name": "歪比巴卜[py] v1",
+   "type": 3,
+   "api": "https://raw.githubusercontent.com/cluntop/tvbox/main/py/wbbb.py",
+   "ext": "",
+   "searchable": 1,
+   "quickSearch": 1
+  },
+  {
    "key": "xhamster",
    "name": "xHamster[py] v3",
    "type": 3,
