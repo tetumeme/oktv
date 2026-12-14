@@ -451,19 +451,16 @@ class Spider(BaseSpider):
             if not m:
                 continue
             vid = m.group(1)
-            t = re.search(r'<h2 class="post-card-title"[^>]*>(.*?)</h2>', seg, re.S)
-            name = self._txt(t.group(1)) if t else vid
-            b = re.search(r'x-bg-loader-url="([^"]+)"', seg)
+            tx = re.search("<[hH]2[^>]*class=" + chr(34) + "post-card-title" + chr(34) + "[^>]*>(.*?)</[hH]2>", seg, re.S)
+            if not tx:
+                continue
+            name = self._txt(tx.group(1))
+            b = re.search("[xz]-bg-loader-url=" + chr(34) + "([^" + chr(34) + "]+)" + chr(34), seg)
             raw = html_lib.unescape(b.group(1)) if b else ""
             if raw and not first_raw:
                 first_raw = raw
             out.append({"vod_id": vid, "vod_name": name,
                         "vod_pic": self._pic(raw), "vod_remarks": ""})
-        if out:
-            try:
-                out[0]["vod_remarks"] = self._probe(first_raw)
-            except Exception:
-                out[0]["vod_remarks"] = "图:异常"
         return out
 
     # ---------- 入口 ----------
@@ -541,7 +538,10 @@ class Spider(BaseSpider):
         if not urls:
             return {"list": [], "msg": "无播放地址 len=%d attr=%d cfg=%d js=%d" % (len(h), len(re.findall("data-config", h)), len(cfgs), urls_ok)}
 
-        play = "#".join(["线路%d$%s" % (i + 1, u) for i, u in enumerate(urls)])
+        if len(urls) == 1:
+            play = "播放$" + urls[0]
+        else:
+            play = "#".join(["第%d段$%s" % (i + 1, u) for i, u in enumerate(urls)])
         return {"list": [{
             "vod_id": vid,
             "vod_name": name or vid,
