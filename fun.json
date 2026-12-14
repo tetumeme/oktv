@@ -144,9 +144,9 @@
   },
   {
    "key": "123av",
-   "name": "123AV[py] v6",
+   "name": "123AV[py] v7",
    "type": 3,
-   "api": "https://raw.githubusercontent.com/tetumeme/oktv/2d667a8/js/123av.py",
+   "api": "https://raw.githubusercontent.com/tetumeme/oktv/bbd9904/js/123av.py",
    "ext": "proxy",
    "searchable": 1,
    "quickSearch": 1,
