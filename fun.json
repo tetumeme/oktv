@@ -1,15 +1,6 @@
 {
  "sites": [
   {
-   "key": "jable",
-   "name": "Jable[js] v1",
-   "type": 3,
-   "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/jable.user.js?v=1",
-   "ext": "",
-   "searchable": 1,
-   "quickSearch": 1
-  },
-  {
    "key": "xhamster",
    "name": "xHamster[py] v3",
    "type": 3,
@@ -91,7 +82,7 @@
   },
   {
    "key": "Jable",
-   "name": "Jable[js][待修]",
+   "name": "Jable[js] v1",
    "jar": "https://raw.githubusercontent.com/cluntop/tvbox/main/jar/gm.jar",
    "type": 3,
    "quickSearch": 1,
@@ -105,7 +96,7 @@
    },
    "api": "csp_GM",
    "ext": {
-    "userScript": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/jable.user.js",
+    "userScript": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/jable.user.js?v=1",
     "debug": false,
     "webViewSettings": {
      "blockNetworkImage": false,
