@@ -116,6 +116,17 @@ class Spider(BaseSpider):
         from urllib.parse import quote
         return "http://127.0.0.1:9978/proxy?do=py&url=" + quote(url, safe="")
 
+    @staticmethod
+    def _hq(u):
+        u = str(u or "")
+        i = u.find("/img2/s")
+        if i < 0:
+            return u
+        j = u.find("/", i + 8)
+        if j < 0:
+            return u
+        return u[:i] + "/img2/s1080" + u[j:]
+
     def _cards(self, h):
         out = []
         seen = set()
@@ -131,15 +142,15 @@ class Spider(BaseSpider):
             if vid in seen:
                 continue
             seen.add(vid)
-            im = re.search(r'data-preview="([^"]+)"', seg)
+            im = re.search(r'class="card__img"[^>]*src="([^"]+)"', seg)
             if not im:
-                im = re.search(r'class="card__img"[^>]*src="([^"]+)"', seg)
+                im = re.search(r'data-preview="([^"]+)"', seg)
             tm = re.search(r'class="card__title"[^>]*>([\s\S]{0,400}?)</', seg)
             dm = re.search(r'class="card__dur">([^<]*)<', seg)
             out.append({
                 "vod_id": vid,
                 "vod_name": self._clean(tm.group(1)) if tm else vid,
-                "vod_pic": im.group(1) if im else "",
+                "vod_pic": self._hq(im.group(1)) if im else "",
                 "vod_remarks": self._clean(dm.group(1)) if dm else "",
                 "style": {"type": "rect", "ratio": 1.5},
             })
