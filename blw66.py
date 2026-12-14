@@ -628,19 +628,73 @@ class Spider(BaseSpider):
             return ""
         return html_lib.unescape(h[a:b]).strip()
 
+    @staticmethod
+    def _drop_block(h, marker):
+        i = h.find(marker)
+        while i >= 0:
+            st = h.rfind("<div", 0, i)
+            if st < 0:
+                break
+            depth = 0
+            j = st
+            while j < len(h):
+                if h.startswith("<div", j):
+                    depth += 1
+                    j += 4
+                    continue
+                if h.startswith("</div>", j):
+                    depth -= 1
+                    j += 6
+                    if depth == 0:
+                        break
+                    continue
+                j += 1
+            if depth != 0:
+                break
+            h = h[:st] + h[j:]
+            i = h.find(marker)
+        return h
+
+    @staticmethod
+    def _junk(t):
+        bad = ("正在连接线路", "线路加载失败", "换一条线路", "播放问题反馈", "提交反馈", "不透明度", "0.751.01.251.52.0", "音画不同步", "持续缓冲")
+        for w in bad:
+            if w in t:
+                return True
+        return False
+
     def _desc(self, h):
         h = h or ""
+        h = self._drop_block(h, "opt-stage")
+        seg = ""
         i = h.find("itemprop=" + chr(34) + "articleBody" + chr(34))
         if i < 0:
             i = h.find("class=" + chr(34) + "post-content" + chr(34))
-        if i < 0:
+        if i >= 0:
+            j = h.find("article-action-row", i)
+            if j < 0:
+                j = h.find("xqbj-rank-title", i)
+            if j < 0:
+                j = h.find("content-copyright", i)
+            seg = h[i:j] if j > i else h[i:i + 20000]
+        if not seg:
             return ""
-        j = h.find("article-action-row", i)
-        if j < 0:
-            j = h.find("xqbj-rank-title", i)
-        if j < 0:
-            j = h.find("content-copyright", i)
-        seg = h[i:j] if j > i else h[i:i + 20000]
+        ptitle = ""
+        k = h.find("<h1")
+        if k >= 0:
+            gt = h.find(">", k)
+            e = h.find("</h1>", gt)
+            if gt > 0 and e > gt:
+                ptitle = self._txt(h[gt + 1:e])
+        if not ptitle:
+            k = h.find("<title>")
+            if k >= 0:
+                e = h.find("</title>", k)
+                if e > k:
+                    ptitle = self._txt(h[k + 7:e])
+                    pz = ptitle.find(" - ")
+                    if pz > 0:
+                        ptitle = ptitle[:pz].strip()
         low = seg.lower()
         out = []
         k = 0
@@ -670,9 +724,9 @@ class Spider(BaseSpider):
             t = self._txt(inner)
             if not t:
                 continue
-            if "点击" in t:
+            if self._junk(t):
                 continue
-            if ("最新吃瓜地址" in t) or ("永久回家地址" in t) or ("回家邮箱" in t) or ("浏览器打开" in t) or ("支持我们" in t) or ("下载官方APP" in t):
+            if ptitle and len(t) >= 8 and (t == ptitle or (ptitle in t and len(t) - len(ptitle) <= 14)):
                 continue
             out.append(t)
             if t.startswith("关键词"):
@@ -680,6 +734,7 @@ class Spider(BaseSpider):
         if len(out) > 1 and len(out[-1]) <= 40 and ("。" not in out[-1]) and ("，" not in out[-1]) and (not out[-1].startswith("关键词")):
             out = out[:-1]
         return chr(10).join(out).strip()
+
     def _dpic(self, h):
         for c in self._cfgs(h):
             try:
