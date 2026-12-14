@@ -277,18 +277,17 @@ class Spider(BaseSpider):
                         break
         url = "#".join(nm + "$" + u for nm, u in plays)
 
-        body_text = chr(10).join(([summary] if summary else []) + info)
-        code_v = meta.get("代码") or ""
+        body_text = summary if summary else ""
+        dur_v = meta.get("时长") or ""
+        typ_v = meta.get("类型") or ""
         actor_v = meta.get("演员") or ""
         maker_v = meta.get("制作商") or ""
-        acts_s = " · ".join([x for x in (code_v, actor_v) if x])
-        maker = maker_v
-        tip = []
-        for one in (code_v, actor_v, maker_v):
-            if one and one not in tip:
-                tip.append(one)
-        if tip:
-            body_text = body_text + chr(10) + "（可搜索：" + " / ".join(tip) + "）"
+        date_v = meta.get("发布日期") or ""
+        cat_v = meta.get("类别") or ""
+        series_v = meta.get("系列") or ""
+        rem = " · ".join([x for x in (dur_v, typ_v) if x])
+        year = date_v[:4] if len(date_v) >= 4 else ""
+        tname = series_v or (cat_v.split(" · ")[0] if cat_v else "")
         diag = "h=%d code=%d" % (len(h), len(codes))
         if not plays:
             diag = diag + " resp=" + self._clean(resp)[:90]
@@ -296,10 +295,12 @@ class Spider(BaseSpider):
             "vod_id": vid,
             "vod_name": title or vid,
             "vod_pic": pic,
-            "vod_remarks": "" if plays else diag,
+            "vod_remarks": rem if plays else diag,
+            "type_name": tname,
+            "vod_year": year,
             "vod_content": body_text,
-            "vod_actor": acts_s,
-            "vod_director": maker,
+            "vod_actor": actor_v,
+            "vod_director": maker_v,
             "vod_play_from": "123AV",
             "vod_play_url": url,
         }]}
