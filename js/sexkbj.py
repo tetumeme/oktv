@@ -156,6 +156,12 @@ class Spider(BaseSpider):
     def playerContent(self, flag, pid, vipFlags=None):
         u = pid or ""
         if "/embed/" in u:
+            s = self._links(u)
+            if s:
+                pp = u.split("/")
+                ref = (pp[0] + "//" + pp[2] + "/") if len(pp) > 2 else (self.host + "/")
+                return {"parse": 0, "playUrl": "", "url": s,
+                        "header": {"User-Agent": UA, "Referer": ref}}
             return {"parse": 1, "url": u, "jx": 0,
                     "header": {"User-Agent": UA, "Referer": self.host + "/"}}
         if "streamtape.com/e/" in u:
@@ -178,6 +184,88 @@ class Spider(BaseSpider):
             "url": u,
             "header": {"User-Agent": UA, "Referer": self.host + "/"},
         }
+
+    @staticmethod
+    def _e62(c, a):
+        if c < a:
+            head = ""
+        else:
+            head = Spider._e62(c // a, a)
+        r = c % a
+        if r > 35:
+            return head + chr(r + 29)
+        return head + "0123456789abcdefghijklmnopqrstuvwxyz"[r]
+
+    @staticmethod
+    def _unpack(p, a, c, words):
+        d = {}
+        idx = c - 1
+        while idx >= 0:
+            key = Spider._e62(idx, a)
+            val = words[idx] if (idx < len(words) and words[idx]) else key
+            d[key] = val
+            idx -= 1
+        BS = chr(92)
+        pat = BS + "b" + BS + "w+" + BS + "b"
+        def repl(m):
+            w = m.group(0)
+            return d.get(w, w)
+        return re.sub(pat, repl, p)
+
+    def _links(self, embed):
+        h = self._get(embed, ref=self.host + "/")
+        i = h.find("eval(function(p,a,c,k,e,d)")
+        if i < 0:
+            return ""
+        j = h.find("</script>", i)
+        code = h[i:j] if j > i else h[i:]
+        kk = code.rfind("}(")
+        if kk < 0:
+            return ""
+        args = code[kk + 2:]
+        q1 = args[0:1]
+        qc = chr(39)
+        if q1 != qc and q1 != chr(34):
+            return ""
+        BS = chr(92)
+        pos = 1
+        n = len(args)
+        while pos < n:
+            ch = args[pos]
+            if ch == BS:
+                pos += 2
+                continue
+            if ch == q1:
+                break
+            pos += 1
+        if pos >= n:
+            return ""
+        payload = args[1:pos]
+        payload = payload.replace(BS + q1, q1).replace(BS + BS, BS)
+        rest = args[pos + 1:]
+        parts = rest.split(",")
+        if len(parts) < 4:
+            return ""
+        try:
+            base = int(parts[1].strip())
+            cnt = int(parts[2].strip())
+        except Exception:
+            return ""
+        wp = parts[3]
+        sp = wp.find(".split(")
+        if sp < 0:
+            return ""
+        words = wp[1:sp - 1].split("|") if sp > 1 else []
+        out = self._unpack(payload, base, cnt, words)
+        for key in ("hls2", "hls4", "hls3"):
+            needle = chr(34) + key + chr(34) + ":" + chr(34)
+            p3 = out.find(needle)
+            if p3 >= 0:
+                a3 = p3 + len(needle)
+                b3 = out.find(chr(34), a3)
+                if b3 > a3:
+                    return out[a3:b3]
+        return ""
 
     def isVideoFormat(self, url):
         return False
