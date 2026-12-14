@@ -94,7 +94,7 @@
     "type": "rect",
     "ratio": 1.48
    },
-   "api": "csp_GM",
+   "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/jable.user.js?v=1",
    "ext": {
     "userScript": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/jable.user.js?v=1",
     "debug": false,
