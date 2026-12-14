@@ -133,7 +133,7 @@ class Spider(BaseSpider):
         dur = re.search(r'duration"><i[^>]*></i>\s*([\d:]+)', h)
         acts = re.findall(r'/actor/[^"]*"[^>]*title="([^"]+)"', h)
         tags = re.findall(r'/tag/[^"]*"[^>]*title="([^"]+)"', h)
-        ifr = re.search(r'<iframe[^>]+src="([^"]+)"', h)
+        ifr = re.search("(?i)<iframe[^>]+src=" + chr(34) + "([^" + chr(34) + "]+)" + chr(34), h)
         nm = self._clean(name.group(1)) if name else url
         info = []
         if dur:
@@ -155,6 +155,9 @@ class Spider(BaseSpider):
 
     def playerContent(self, flag, pid, vipFlags=None):
         u = pid or ""
+        if "/embed/" in u:
+            return {"parse": 1, "url": u, "jx": 0,
+                    "header": {"User-Agent": UA, "Referer": self.host + "/"}}
         if "streamtape.com/e/" in u:
             page = self._get(u, ref="https://streamtape.com/")
             m = re.search(r"\((['\"])([^'\"]*get_video[^'\"]*)\1\)", page)
