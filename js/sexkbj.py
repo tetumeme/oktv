@@ -90,7 +90,7 @@ class Spider(BaseSpider):
             items.append({
                 "vod_id": url,
                 "vod_name": self._clean(nm.group(1)) if nm else url,
-                "vod_pic": pic.group(1) if pic else "",
+                "vod_pic": self._pic(pic.group(1)) if pic else "",
                 "vod_remarks": dur.group(1) if dur else "",
             })
         return items
@@ -146,7 +146,7 @@ class Spider(BaseSpider):
         return {"list": [{
             "vod_id": url,
             "vod_name": nm,
-            "vod_pic": pic.group(1) if pic else "",
+            "vod_pic": self._pic(pic.group(1)) if pic else "",
             "vod_remarks": dur.group(1) if dur else "",
             "vod_content": " · ".join(info),
             "vod_play_from": "Streamtape",
@@ -266,6 +266,35 @@ class Spider(BaseSpider):
                 if b3 > a3:
                     return out[a3:b3]
         return ""
+
+    def _pic(self, u):
+        u = str(u or "")
+        if not u.startswith("http"):
+            return u
+        try:
+            return self.proxyUrl({"u": u})
+        except Exception:
+            return u
+
+    def proxy(self, params):
+        u = ""
+        try:
+            u = str(params.get("u") or "")
+        except Exception:
+            u = ""
+        if not u:
+            return [404, "text/plain", "", {}]
+        try:
+            req = Request(u, headers={"User-Agent": UA, "Referer": self.host + "/"})
+            with urlopen(req, timeout=20) as r:
+                body = r.read()
+                ct = r.headers.get("Content-Type") or "image/jpeg"
+            return [200, ct, body, {}]
+        except Exception:
+            return [404, "text/plain", "", {}]
+
+    def localProxy(self, param):
+        return self.proxy(param)
 
     def isVideoFormat(self, url):
         return False
