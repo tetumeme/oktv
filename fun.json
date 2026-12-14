@@ -144,9 +144,9 @@
   },
   {
    "key": "123av",
-   "name": "123AV[py] v3",
+   "name": "123AV[py] v4",
    "type": 3,
-   "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/123av.py?v=8",
+   "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/123av.py?v=9",
    "ext": "proxy",
    "searchable": 1,
    "quickSearch": 1,
@@ -1124,6 +1124,6 @@
   "mgtv",
   "wasu"
  ],
- "spider": "https://clun.top/pg.jar",
+ "spider": "https://raw.githubusercontent.com/cluntop/tvbox/main/pg.jar",
  "logo": "https://clun.top/img/pg.gif"
 }
