@@ -1,26 +1,37 @@
 # -*- coding: utf-8 -*-
 """MyFreeCams 直播源（FongMi 直播，Python 纯标准库，api 型 liveContent + proxy）。
-站点：https://app.myfreecams.com （Next.js，SSR 首页即在线推荐列表）
-列表：首页 HTML 里 "uid":N,"nm":"Name"（约 20 位）
+站点：https://app.myfreecams.com （Next.js）
+列表：api-edge.myfreecams.com/modelExplorer/room_topic?category=room_topic&...&selection=online|1week|1month
+      → result.data[] = {user_id, username, cam_score, ...}，一次可拿 60/30/30 位
 详情：GET /{name.lower()} 的 HTML 含 "isBroadcasting":true/false、"server":"1002"、"channel":143563076
+      （server/channel 只在主播页 SSR 里，得逐个抓；用线程池并发）
 头像：https://img.mfcimg.com/photos2/{uid前3位}/{uid}/avatar.300x300.jpg
 播放：https://edgevideo.myfreecams.com/llhls/NxServer/{server}/ngrp:mfc_a_{channel}.f4v_cmaf/playlist_cmaf.m3u8
       master 有 3 档：180p / 360p / 720p，各自相对 chunklist；
       chunklist 里片名/初始化段都是相对路径，走 proxy 重写成绝对 + 代理取片。
+分类：group-title = 热门 / 新主播 / 本月新人（FongMi 直播的分组）
 清晰度：三档作为同名频道 3 条 url（$720p / $360p / $180p），proxy 按 q 选档。
 """
 import base64
+import json
 import re
 import ssl
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
 APP = "https://app.myfreecams.com"
+EXPLORER = "https://api-edge.myfreecams.com/modelExplorer/room_topic?category=room_topic&full_detail=1&order=cam_score&desc=1&"
 EDGE = "https://edgevideo.myfreecams.com/llhls/NxServer/%s/ngrp:mfc_a_%s.f4v_cmaf/playlist_cmaf.m3u8?v=0.6.2"
 THUMB = "https://img.mfcimg.com/photos2/%s/%s/avatar.300x300.jpg"
 QUALITIES = [("720p", "720p"), ("360p", "360p"), ("180p", "180p")]
+GROUPS = [
+    ("热门", "selection=online&limit=60"),
+    ("新主播", "selection=1week&limit=30"),
+    ("本月新人", "selection=1month&limit=30"),
+]
 
 try:
     from base.spider import Spider as BaseSpider
@@ -37,6 +48,7 @@ class Spider(BaseSpider):
         except Exception:
             pass
         self._ctx = None
+        self._prof = {}
 
     def getName(self):
         return "MyFreeCamsLive"
@@ -78,46 +90,70 @@ class Spider(BaseSpider):
     def _text(self, url, timeout=15):
         return self._get(url, timeout).decode("utf-8", "ignore")
 
-    def liveContent(self, url=""):
-        html = self._text(APP + "/")
-        if not html:
-            return ""
-        models = re.findall(r'"uid":(\d+),"nm":"([^"]+)"', html)
-        seen = set()
-        lines = ["#EXTM3U"]
-        count = 0
-        for uid, nm in models:
-            if uid in seen:
-                continue
-            seen.add(uid)
-            slug = nm.strip().lower()
-            if not slug:
-                continue
-            page = self._text(APP + "/" + slug)
-            if not page:
-                continue
-            if '"isBroadcasting":true' not in page:
-                continue
+    def _explore(self, extra):
+        txt = self._text(EXPLORER + extra)
+        try:
+            j = json.loads(txt)
+            return ((j.get("result") or {}).get("data")) or []
+        except Exception:
+            return []
+
+    def _profile(self, slug):
+        if slug in self._prof:
+            return self._prof[slug]
+        page = self._text(APP + "/" + slug)
+        res = None
+        if page and '"isBroadcasting":true' in page:
             ms = re.search(r'"server":"(\d+)"', page)
             mc = re.search(r'"channel":(\d+)', page)
-            if not ms or not mc:
-                continue
-            server = ms.group(1)
-            channel = mc.group(1)
-            logo = THUMB % (str(uid)[:3], uid)
-            for q, label in QUALITIES:
-                pu = ""
-                try:
-                    pu = self.proxyUrl({"s": server, "c": channel, "u": uid, "q": q})
-                except Exception:
-                    pu = ""
-                if not pu:
+            if ms and mc:
+                res = (ms.group(1), mc.group(1))
+        self._prof[slug] = res
+        return res
+
+    def liveContent(self, url=""):
+        groups = []
+        slugs = []
+        for gname, q in GROUPS:
+            data = self._explore(q)
+            items = []
+            for it in data:
+                uid = str(it.get("user_id") or "")
+                nm = str(it.get("username") or "").strip()
+                if not uid or not nm:
                     continue
-                lines.append('#EXTINF:-1 tvg-name="%s" tvg-logo="%s" group-title="MyFreeCams",%s' % (nm, logo, nm))
-                lines.append(pu + "$" + label)
-            count += 1
-            if count >= 20:
-                break
+                items.append((uid, nm))
+                s = nm.lower()
+                if s not in slugs:
+                    slugs.append(s)
+            if items:
+                groups.append((gname, items))
+        if not slugs:
+            return ""
+        try:
+            with ThreadPoolExecutor(max_workers=6) as ex:
+                list(ex.map(self._profile, slugs))
+        except Exception:
+            for s in slugs:
+                self._profile(s)
+        lines = ["#EXTM3U"]
+        for gname, items in groups:
+            for uid, nm in items:
+                p = self._profile(nm.lower())
+                if not p:
+                    continue
+                server, channel = p
+                logo = THUMB % (str(uid)[:3], uid)
+                for q, label in QUALITIES:
+                    pu = ""
+                    try:
+                        pu = self.proxyUrl({"s": server, "c": channel, "u": uid, "q": q})
+                    except Exception:
+                        pu = ""
+                    if not pu:
+                        continue
+                    lines.append('#EXTINF:-1 tvg-name="%s" tvg-logo="%s" group-title="%s",%s' % (nm, logo, gname, nm))
+                    lines.append(pu + "$" + label)
         if len(lines) <= 1:
             return ""
         return "\n".join(lines) + "\n"
