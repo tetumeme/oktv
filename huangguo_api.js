@@ -1,3 +1,5 @@
+import { Spider } from "catvod";
+
 // huangguo_web_spider.js
 // 黄果短剧 · 接口版 Spider（FongMi / 影视TV QuickJS）
 // 与 huangguo-fongmi 的旧脚本相比：不抓页面 HTML、不依赖 assets 内置 crypto-js，
@@ -150,7 +152,7 @@ const FILTERS = {
   'ai-manju': SORT_FILTER
 };
 
-function reqJson(url, method, body) {
+async function reqJson(url, method, body) {
   const u = String(url || '');
   const signed = u.indexOf(BASE) === 0;
   const pathWithQuery = signed ? u.slice(BASE.length) : '';
@@ -173,7 +175,7 @@ function reqJson(url, method, body) {
         opts.body = payload;
         opts.data = payload;
       }
-      const r = req(u, opts);
+      const r = await req(u, opts);
       if (!r || !r.content) continue;
       const code = Number(r.code);
       if (code === 200) {
@@ -190,13 +192,13 @@ function reqJson(url, method, body) {
 }
 
 // Worker 上的接口（走 BASE，可换自建代理）
-function getJson(path) {
-  return reqJson(BASE + path);
+async function getJson(path) {
+  return await reqJson(BASE + path);
 }
 
 // 站点原生 JSON（专辑专题等 Worker 未转发的接口，只能直连源站）
-function getSiteJson(path) {
-  return reqJson(SITE + path);
+async function getSiteJson(path) {
+  return await reqJson(SITE + path);
 }
 
 function picOf(u) {
@@ -272,8 +274,8 @@ function topicShort(title) {
 
 // 吃瓜帖 /archives/{pid}/ 的正文里常带一句「作品名称：《xxx》」（链接指向 /video/{id}），
 // 用它把吃瓜帖映射到正片；纯图文的帖子没有这个链接，返回空字符串。
-function archivesVideoId(pid) {
-  const d = getSiteJson('/api/posts/' + encodeURIComponent(pid));
+async function archivesVideoId(pid) {
+  const d = await getSiteJson('/api/posts/' + encodeURIComponent(pid));
   if (!d || !d.data) return '';
   const txt = String(d.data.content || '');
   const m = txt.match(/\/video\/(\d+)\//);
@@ -282,8 +284,8 @@ function archivesVideoId(pid) {
 
 // 吃瓜帖正文接口 /api/posts/{pid} 里带 video_url（已签名的 m3u8，自带 auth_key，可直接播），
 // 这是图文帖唯一能拿到的正片地址；没有 video_url 时再从正文里找 .m3u8 链接。
-function archivesVideoUrl(pid) {
-  const d = getSiteJson('/api/posts/' + encodeURIComponent(pid));
+async function archivesVideoUrl(pid) {
+  const d = await getSiteJson('/api/posts/' + encodeURIComponent(pid));
   if (!d || !d.data) return '';
   const u = String(d.data.video_url || '');
   if (/^https?:/i.test(u)) return u;
@@ -294,12 +296,12 @@ function archivesVideoUrl(pid) {
 
 // 吃瓜帖的视频地址：POST /api/posts/{pid}/playback，body 必须是「空对象」，
 // 返回 data.videos[{index,url}]，一个帖子可能挂多个视频。
-function postSiteJson(path, body) {
-  return reqJson(SITE + path, 'post', body);
+async function postSiteJson(path, body) {
+  return await reqJson(SITE + path, 'post', body);
 }
 
-function postVideos(pid) {
-  const d = postSiteJson('/api/posts/' + encodeURIComponent(pid) + '/playback', {});
+async function postVideos(pid) {
+  const d = await postSiteJson('/api/posts/' + encodeURIComponent(pid) + '/playback', {});
   if (!d || !d.data || !Array.isArray(d.data.videos)) return [];
   const cdn = d.data.cdn || {};
   const out = [];
@@ -329,7 +331,7 @@ function postPlay(v) {
   return out;
 }
 
-function listPage(tid, page, sort) {
+async function listPage(tid, page, sort) {
   const p = Math.max(1, parseInt(page || '1', 10) || 1);
   const size = 50;
   let d = null;
@@ -339,27 +341,27 @@ function listPage(tid, page, sort) {
 
   if (String(tid).indexOf('topic:') === 0) {
     const slug = String(tid).slice(6);
-    d = getSiteJson('/api/topics/' + encodeURIComponent(slug) + '?page=' + p + '&size=' + size);
+    d = await getSiteJson('/api/topics/' + encodeURIComponent(slug) + '?page=' + p + '&size=' + size);
     const v = d && d.data && d.data.videos ? d.data.videos : null;
     list = v && Array.isArray(v.items) ? v.items.map(toSiteVod) : [];
     const pg = v && v.pagination ? v.pagination : null;
     pages = pg && pg.pages ? Number(pg.pages) : (list.length ? p + 1 : p);
     total = pg && pg.total ? Number(pg.total) : (pages * list.length);
   } else if (String(tid) === 'recommend') {
-    d = getJson('/api/all');
+    d = await getJson('/api/all');
     const sec = d && d.sections && d.sections.recommend ? d.sections.recommend : null;
     list = sec && Array.isArray(sec.list) ? sec.list.map(toVod) : [];
     pages = p;
     total = list.length;
   } else if (String(tid).indexOf('chigua') === 0) {
     const cate = String(tid).split(':')[1] || 'all';
-    d = getJson('/api/chigua?cate=' + encodeURIComponent(cate) + '&page=' + p + '&size=' + size);
+    d = await getJson('/api/chigua?cate=' + encodeURIComponent(cate) + '&page=' + p + '&size=' + size);
     list = d && Array.isArray(d.list) ? d.list.map(toVod) : [];
     pages = d && d.pagecount ? Number(d.pagecount) : (list.length ? p + 1 : p);
     total = d && d.total ? Number(d.total) : (pages * list.length);
     if (!list.length) {
       // Worker 的吃瓜抓取已失效，回退源站 /api/posts（id 补 archives_ 以复用吃瓜播放分支）
-      const s = getSiteJson('/api/posts?cate=' + encodeURIComponent(cate) + '&page=' + p + '&size=' + size);
+      const s = await getSiteJson('/api/posts?cate=' + encodeURIComponent(cate) + '&page=' + p + '&size=' + size);
       const items = s && s.data && Array.isArray(s.data.items) ? s.data.items : [];
       list = items.map(toPostVod);
       const pg2 = s && s.data && s.data.pagination ? s.data.pagination : null;
@@ -368,17 +370,17 @@ function listPage(tid, page, sort) {
     }
   } else if (String(tid).indexOf('rank:') === 0) {
     const kind = String(tid).slice(5) || 'hot';
-    d = getJson('/api/ranks/' + kind + '?page=' + p + '&size=' + size);
+    d = await getJson('/api/ranks/' + kind + '?page=' + p + '&size=' + size);
     list = d && Array.isArray(d.list) ? d.list.map(toVod) : [];
     pages = d && d.pagecount ? Number(d.pagecount) : (list.length ? p + 1 : p);
     total = d && d.total ? Number(d.total) : (pages * list.length);
   } else if (String(tid) === 'topics') {
-    d = getJson('/api/topics');
+    d = await getJson('/api/topics');
     list = d && Array.isArray(d.list) ? d.list.map(toVod) : [];
     pages = p;
     total = list.length;
   } else {
-    d = getJson('/api/category/' + encodeURIComponent(tid) + '?page=' + p + '&size=' + size + '&sort=' + (sort || 'latest'));
+    d = await getJson('/api/category/' + encodeURIComponent(tid) + '?page=' + p + '&size=' + size + '&sort=' + (sort || 'latest'));
     list = d && Array.isArray(d.list) ? d.list.map(toVod) : [];
     pages = d && d.pagecount ? Number(d.pagecount) : (list.length ? p + 1 : p);
     total = d && d.total ? Number(d.total) : (pages * list.length);
@@ -387,17 +389,17 @@ function listPage(tid, page, sort) {
   return { list: list, page: p, pagecount: pages, total: total, limit: list.length };
 }
 
-export default {
-  init(cfg) {
+const legacy = {
+  async init(cfg) {
     this.cfg = cfg || {};
     if (this.cfg.api && /^https?:\/\//i.test(String(this.cfg.api))) BASE = String(this.cfg.api);
   },
 
-  home(filter) {
+  async home(filter) {
     const cls = CLASSES.slice();
     // 专辑专题的 slug 是动态的，加载源时向站点取一次，失败就静默跳过（不影响其它分类）
     try {
-      const t = getSiteJson('/api/topics');
+      const t = await getSiteJson('/api/topics');
       const items = t && t.data && Array.isArray(t.data.items) ? t.data.items : [];
       for (let i = 0; i < items.length; i++) {
         const it = items[i];
@@ -408,21 +410,21 @@ export default {
     return JSON.stringify({ class: cls, filters: FILTERS });
   },
 
-  homeVod() {
-    const d = getJson('/api/all');
+  async homeVod() {
+    const d = await getJson('/api/all');
     const sec = d && d.sections && d.sections.recommend ? d.sections.recommend : null;
     let list = sec && Array.isArray(sec.list) ? sec.list : [];
     if (!list.length) {
-      const f = getJson('/api/category/ai-duanju?page=1&size=50&sort=latest');
+      const f = await getJson('/api/category/ai-duanju?page=1&size=50&sort=latest');
       list = f && Array.isArray(f.list) ? f.list : [];
     }
     return JSON.stringify({ list: list.map(toVod) });
   },
 
-  category(tid, pg, filter, extend) {
+  async category(tid, pg, filter, extend) {
     let sort = 'latest';
     try { if (extend && extend.sort) sort = String(extend.sort); } catch (e) {}
-    const d = listPage(String(tid || 'ai-duanju'), pg, sort);
+    const d = await listPage(String(tid || 'ai-duanju'), pg, sort);
     return JSON.stringify({
       list: d.list,
       page: d.page,
@@ -432,18 +434,18 @@ export default {
     });
   },
 
-  search(wd, quick, pg) {
+  async search(wd, quick, pg) {
     const key = String(wd || '').trim();
     const page = Math.max(1, parseInt(pg || '1', 10) || 1);
     if (!key) return JSON.stringify({ list: [], page: page, pagecount: page });
     // Worker 的 /api/search/{wd} 目前走 HTML 兜底、经常返回空，
     // 空就退回站点自己的向量搜索接口 /api/search?q=
-    const d = getJson('/api/search/' + encodeURIComponent(key) + '?page=' + page + '&size=50');
+    const d = await getJson('/api/search/' + encodeURIComponent(key) + '?page=' + page + '&size=50');
     let list = d && Array.isArray(d.list) ? d.list.map(toVod) : [];
     let pages = list.length ? page + 1 : page;
     let total = list.length ? (page + 1) * list.length : 0;
     if (!list.length) {
-      const s = getSiteJson('/api/search?q=' + encodeURIComponent(key) + '&page=' + page + '&size=50');
+      const s = await getSiteJson('/api/search?q=' + encodeURIComponent(key) + '&page=' + page + '&size=50');
       const items = s && s.data && Array.isArray(s.data.items) ? s.data.items : [];
       const pg2 = s && s.data && s.data.pagination ? s.data.pagination : null;
       list = items.map(toSiteVod);
@@ -459,13 +461,13 @@ export default {
     });
   },
 
-  detail(id) {
+  async detail(id) {
     id = String(id || '').trim();
     if (!id) return JSON.stringify({ list: [] });
-    const d = getJson('/api/detail/' + encodeURIComponent(id));
+    const d = await getJson('/api/detail/' + encodeURIComponent(id));
     let x = d && Array.isArray(d.list) && d.list.length ? d.list[0] : null;
     if (!x && id.indexOf('archives_') === 0) {
-      const s = getSiteJson('/api/posts/' + encodeURIComponent(id.replace('archives_', '')));
+      const s = await getSiteJson('/api/posts/' + encodeURIComponent(id.replace('archives_', '')));
       const pd = s && s.data ? s.data : null;
       if (pd && (pd.title || pd.content)) {
         x = {
@@ -482,7 +484,7 @@ export default {
     let eps = Array.isArray(x.episodes) ? x.episodes : [];
     // 吃瓜帖：视频在 /api/posts/{pid}/playback 里，按 videos 数目生成分集
     if (id.indexOf('archives_') === 0) {
-      const pv = postVideos(id.replace('archives_', ''));
+      const pv = await postVideos(id.replace('archives_', ''));
       if (pv.length) {
         eps = pv.map(function (v, i) {
           return { ep: String(i + 1), title: '视频' + (i + 1), url: v.url };
@@ -493,7 +495,7 @@ export default {
     // 抓不到时退回「正文里的 /video/{id}」，桥接到正片接口
     if (!eps.length && String(x.vod_id || '').indexOf('archives_') === 0) {
       const pid = String(x.vod_id).replace('archives_', '');
-      if (archivesVideoUrl(pid) || archivesVideoId(pid)) eps = [{ ep: '1', url: '', title: '第1集' }];
+      if (await archivesVideoUrl(pid) || await archivesVideoId(pid)) eps = [{ ep: '1', url: '', title: '第1集' }];
     }
     const playUrl = eps.map(function (e) {
       const n = String(e.ep || '1');
@@ -506,7 +508,7 @@ export default {
     return JSON.stringify({ list: [vod] });
   },
 
-  play(flag, id, flags) {
+  async play(flag, id, flags) {
     const raw = String(id || '');
     const parts = raw.split('|||');
     const vid = (parts[0] || '').trim();
@@ -516,10 +518,10 @@ export default {
     // 吃瓜条目（archives_ 前缀）：/api/play 不认这种 id，直链在 /api/detail 的 episodes[0].url
     if (vid.indexOf('archives_') === 0) {
       // 优先走源站的帖子播放接口（Worker 的 detail 对这些帖子恒返回 0 集）
-      const pv = postVideos(vid.replace('archives_', ''));
+      const pv = await postVideos(vid.replace('archives_', ''));
       const first = pickPostVideo(pv, ep);
       if (first) return JSON.stringify(postPlay(first));
-      const dd = getJson('/api/detail/' + encodeURIComponent(vid));
+      const dd = await getJson('/api/detail/' + encodeURIComponent(vid));
       const xx = dd && Array.isArray(dd.list) && dd.list.length ? dd.list[0] : null;
       const ee = xx && Array.isArray(xx.episodes) ? xx.episodes : [];
       const uu = ee.length ? String(ee[0].url || '') : '';
@@ -529,7 +531,7 @@ export default {
         return JSON.stringify(out);
       }
       // 回退一：帖子接口里的 video_url（已签名的 m3u8），图文帖基本都有
-      const own = archivesVideoUrl(vid.replace('archives_', ''));
+      const own = await archivesVideoUrl(vid.replace('archives_', ''));
       if (own) {
         return JSON.stringify({
           parse: 0,
@@ -539,9 +541,9 @@ export default {
         });
       }
       // 回退二：吃瓜帖正文里的 /video/{id} 就是正片，走普通播放接口
-      const target = archivesVideoId(vid.replace('archives_', ''));
+      const target = await archivesVideoId(vid.replace('archives_', ''));
       if (!target) return JSON.stringify({ parse: 0, url: '' });
-      const pd = getJson('/api/play?url=' + encodeURIComponent(target) + '&ep=' + encodeURIComponent(ep));
+      const pd = await getJson('/api/play?url=' + encodeURIComponent(target) + '&ep=' + encodeURIComponent(ep));
       if (!pd || !pd.url) return JSON.stringify({ parse: 0, url: '' });
       return JSON.stringify({
         parse: 0,
@@ -551,7 +553,7 @@ export default {
       });
     }
 
-    const d = getJson('/api/play?url=' + encodeURIComponent(vid) + '&ep=' + encodeURIComponent(ep));
+    const d = await getJson('/api/play?url=' + encodeURIComponent(vid) + '&ep=' + encodeURIComponent(ep));
     if (!d || !d.url) return JSON.stringify({ parse: 0, url: '' });
     // 优先直连原始 m3u8：源站按出口 IP 下发片源，走代理只能拿到预览片段
     return JSON.stringify({
@@ -562,3 +564,27 @@ export default {
     });
   }
 };
+
+
+class HuangguoApi extends Spider {
+  async init(extend) { try { legacy.init(extend); } catch (e) {} }
+  async homeContent(filter) { return await legacy.home(filter); }
+  async homeVideoContent() { return await legacy.homeVod(); }
+  async categoryContent(tid, pg, filter, extend) { return await legacy.category(tid, pg, filter, extend); }
+  async searchContent(key, quick, pg) { return await legacy.search(key, quick, pg || "1"); }
+  async detailContent(ids) {
+    const arr = Array.isArray(ids) ? ids : (ids ? [ids] : []);
+    const list = [];
+    for (let i = 0; i < arr.length; i++) {
+      try {
+        const v = await legacy.detail(arr[i]);
+        const o = JSON.parse(v);
+        if (o && Array.isArray(o.list)) for (let j = 0; j < o.list.length; j++) list.push(o.list[j]);
+      } catch (e) {}
+    }
+    return JSON.stringify({ list: list });
+  }
+  async playerContent(flag, id, vipFlags) { return await legacy.play(flag, id, vipFlags); }
+}
+
+export default HuangguoApi;
