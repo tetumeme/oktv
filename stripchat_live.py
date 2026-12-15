@@ -8,12 +8,15 @@ HLS 链路（2026-12 实测）：
   再带 ?psch=v2&pkey=...&_HLS_msn=1&_HLS_part=0 拿真 variant
   子 playlist 的 #EXT-X-MOUFLON:URI:<url> 里 token 需 v2 解密（反序 base64 + 与 sha256(key) 异或）
   KEY_MAP 来自 nbtu/Streamlink-Stripchat-Plugin
+头像：https://img.doppiocdn.net/thumbs/{unix秒}/{uid}
+清晰度：variant 有源画质 / 480p / 240p，用同名频道多条 url（$线路名）给 FongMi 多线路切换
 """
 import base64
 import hashlib
 import json
 import re
 import ssl
+import time
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
@@ -21,6 +24,7 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
 SITE = "https://zh.stripchat.com"
 CDN = "https://edge-hls.doppiocdn.com"
+THUMB = "https://img.doppiocdn.net/thumbs/%d/%s"
 
 KEY_MAP = {
     "Zokee2OhPh9kugh4": "Quean4cai9boJa5a",
@@ -37,6 +41,7 @@ KEY_MAP = {
 }
 FALLBACK_PKEY = "Fq6m2TO2ZeBkRPm9"
 CATS = [("girls", "女主播"), ("couples", "情侣"), ("trans", "跨性别"), ("boys", "男主播")]
+QUALITIES = [("src", "源画质"), ("480p", "480p"), ("240p", "240p")]
 
 try:
     from base.spider import Spider as BaseSpider
@@ -104,6 +109,7 @@ class Spider(BaseSpider):
 
     def liveContent(self, url=""):
         lines = ["#EXTM3U"]
+        ts = int(time.time())
         for tag, title in CATS:
             try:
                 models = self._models(tag, 40)
@@ -114,18 +120,17 @@ class Spider(BaseSpider):
                 sn = str(m.get("streamName") or "").strip()
                 if not u or not sn:
                     continue
-                pic = str(m.get("previewUrlThumbSmall") or "")
-                if pic.startswith("/"):
-                    pic = SITE + pic
-                pu = ""
-                try:
-                    pu = self.proxyUrl({"u": sn, "n": u})
-                except Exception:
+                logo = THUMB % (ts, sn)
+                for q, label in QUALITIES:
                     pu = ""
-                if not pu:
-                    continue
-                lines.append('#EXTINF:-1 tvg-name="%s" tvg-logo="%s" group-title="%s",%s' % (u, pic, title, u))
-                lines.append(pu)
+                    try:
+                        pu = self.proxyUrl({"u": sn, "q": q, "n": u})
+                    except Exception:
+                        pu = ""
+                    if not pu:
+                        continue
+                    lines.append('#EXTINF:-1 tvg-name="%s" tvg-logo="%s" group-title="%s",%s' % (u, logo, title, u))
+                    lines.append(pu + "$" + label)
         if len(lines) <= 1:
             return ""
         return "\n".join(lines) + "\n"
@@ -145,7 +150,35 @@ class Spider(BaseSpider):
         except Exception:
             return tok
 
-    def _playlist(self, uid):
+    def _variant(self, m2, q):
+        lines = m2.splitlines()
+        vs = []
+        for i in range(len(lines)):
+            ln = lines[i]
+            if not ln.startswith("#EXT-X-STREAM-INF:"):
+                continue
+            bwm = re.search(r"BANDWIDTH=(\d+)", ln)
+            bw = int(bwm.group(1)) if bwm else 0
+            resm = re.search(r"RESOLUTION=(\d+x\d+)", ln)
+            res = resm.group(1) if resm else ""
+            namem = re.search(r'NAME="([^"]+)"', ln)
+            nm = namem.group(1) if namem else ""
+            j = i + 1
+            while j < len(lines) and not lines[j].strip():
+                j += 1
+            if j < len(lines):
+                vs.append({"bw": bw, "res": res, "name": nm, "url": lines[j].strip()})
+        if not vs:
+            return ""
+        vs.sort(key=lambda v: v["bw"], reverse=True)
+        if q and q != "src":
+            want = q.replace("p", "")
+            for v in vs:
+                if want in v["res"] or v["name"].replace("p", "") == want:
+                    return v["url"]
+        return vs[0]["url"]
+
+    def _playlist(self, uid, q="src"):
         base = CDN + "/hls/%s/master/%s_auto.m3u8" % (uid, uid)
         m = self._text(base)
         if not m:
@@ -155,20 +188,7 @@ class Spider(BaseSpider):
         if pk not in KEY_MAP:
             pk = FALLBACK_PKEY
         m2 = self._text(base + "?psch=v2&pkey=" + quote(pk) + "&_HLS_msn=1&_HLS_part=0")
-        best = ""
-        bestbw = -1
-        lines = m2.splitlines()
-        for i in range(len(lines)):
-            ln = lines[i]
-            if ln.startswith("#EXT-X-STREAM-INF:"):
-                bwm = re.search(r"BANDWIDTH=(\d+)", ln)
-                bw = int(bwm.group(1)) if bwm else 0
-                j = i + 1
-                while j < len(lines) and not lines[j].strip():
-                    j += 1
-                if j < len(lines) and bw > bestbw:
-                    bestbw = bw
-                    best = lines[j].strip()
+        best = self._variant(m2, q)
         if not best:
             return ""
         pl = self._text(best)
@@ -219,7 +239,8 @@ class Spider(BaseSpider):
             uid = str(params.get("u") or "")
             if not uid:
                 return [400, "text/plain", b"no uid", {}]
-            txt = self._playlist(uid)
+            q = str(params.get("q") or "src")
+            txt = self._playlist(uid, q)
             if not txt:
                 return [502, "text/plain", b"no playlist", {}]
             return [200, "application/vnd.apple.mpegurl", txt.encode("utf-8"), {}]
