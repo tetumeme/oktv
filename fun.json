@@ -1,16 +1,6 @@
 {
   "sites": [
     {
-      "key": "huangguo_api",
-      "name": "黄果短剧[js] v3",
-      "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/huangguo_api.js?v=3",
-      "ext": "",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1
-    },
-    {
       "key": "wbbb",
       "name": "歪比巴卜[py] v1",
       "type": 3,
@@ -567,60 +557,10 @@
       "referer": "https://app.myfreecams.com/"
     },
     {
-      "name": "大秀直播",
-      "type": 0,
-      "url": "https://clun.top/lib/dxzb.m3u",
-      "ua": ""
-    },
-    {
-      "name": "欧美直播",
-      "type": 0,
-      "url": "https://clun.top/lib/omzb.m3u",
-      "ua": ""
-    },
-    {
-      "name": "国产系列",
-      "type": 0,
-      "url": "https://clun.top/lib/hsck_gc.m3u",
-      "ua": ""
-    },
-    {
-      "name": "日韩系列",
-      "type": 0,
-      "url": "https://clun.top/lib/hsck_rh.m3u",
-      "ua": ""
-    },
-    {
       "name": "色播聚合",
       "type": 0,
       "url": "https://clun.top/lib/sbjh.m3u",
       "ua": ""
-    },
-    {
-      "name": "麻豆视频",
-      "type": 0,
-      "url": "https://clun.top/lib/mdsp.m3u",
-      "ua": ""
-    },
-    {
-      "name": "台湾成人",
-      "type": 0,
-      "url": "https://clun.top/lib/twcr.m3u",
-      "ua": ""
-    },
-    {
-      "name": "LIVEfl",
-      "type": 0,
-      "url": "https://raw.githubusercontent.com/zeee-u/lzh06/main/fl.m3u",
-      "playerType": 1,
-      "epg": "http://epg.51zmt.top:8000/api/diyp/?ch={name}&date={date}",
-      "logo": "https://live.fanmingming.com/tv/{name}.png"
-    },
-    {
-      "name": "zwrt",
-      "url": "https://raw.githubusercontent.com/zwrt/IPTV/Files/Adult.m3u",
-      "type": 0,
-      "ua": "okhttp/3.15"
     }
   ],
   "doh": [
