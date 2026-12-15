@@ -553,8 +553,8 @@
   ],
   "lives": [
     {
-      "name": "Stripchat直播[py] v1",
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/stripchat_live.py?v=1",
+      "name": "Stripchat直播[py] v2",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/stripchat_live.py?v=2",
       "ext": "",
       "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
       "referer": "https://zh.stripchat.com/"
