@@ -1,20 +1,20 @@
 # -*- coding: utf-8 -*-
 """色播聚合 直播源（FongMi 直播，Python 纯标准库，api 型 liveContent）。
 
-数据源：http://api.hclyz.com:81/mf/json.txt（130 个平台），这里沿用原「色播聚合」的 5 个分组：
-  咪狐 jsonmihu.txt / 花蝴蝶 jsonhuahudie.txt / 蜜桃 jsonmitao.txt /
-  番茄社区 jsonfanjiashequ.txt / LOVE jsonLOVE.txt
-平台 JSON：{"zhubo":[{title,address,img}...]}，address 是
-http://<随机域>/live/cx_xxxx.flv?wsSecret=...&wsTime=... 的网宿签名地址（会过期，重载直播即刷新）。
+上游：http://api.hclyz.com:81/mf/json.txt → pingtai[]（130 个平台，带 title/address）
+  每平台：/mf/<address> → {"zhubo":[{title,address,img},...]}
+  address = http://.../live/cx_xxxx.flv?wsSecret=...&wsTime=...（网宿签名，会过期）
+全部平台每次 liveContent 现抓（线程池 10 并发），失败回退到原来的 5 个平台。
 """
 import json
 import ssl
+from concurrent.futures import ThreadPoolExecutor
 from urllib.request import Request, urlopen
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
 API = "http://api.hclyz.com:81/mf/"
-PLATFORMS = [
+FALLBACK = [
     ("咪狐", "jsonmihu.txt"),
     ("花蝴蝶", "jsonhuahudie.txt"),
     ("蜜桃", "jsonmitao.txt"),
@@ -73,22 +73,54 @@ class Spider(BaseSpider):
     def _text(self, url, timeout=15):
         return self._get(url, timeout).decode("utf-8", "ignore")
 
-    def liveContent(self, url=""):
-        lines = ["#EXTM3U"]
-        for gname, fname in PLATFORMS:
-            txt = self._text(API + fname)
-            if not txt:
+    @staticmethod
+    def _clean(s):
+        return str(s or "").replace('"', "").replace(",", " ").strip()
+
+    def _platform(self, addr):
+        txt = self._text(API + str(addr))
+        if not txt:
+            return []
+        try:
+            j = json.loads(txt)
+        except Exception:
+            return []
+        out = []
+        for v in (j.get("zhubo") or []):
+            nm = self._clean(v.get("title"))
+            u = str(v.get("address") or "").strip()
+            img = self._clean(v.get("img"))
+            if not nm or not u:
                 continue
+            out.append((nm, u, img))
+        return out
+
+    def liveContent(self, url=""):
+        plats = []
+        txt = self._text(API + "json.txt")
+        if txt:
             try:
                 j = json.loads(txt)
+                for p in (j.get("pingtai") or []):
+                    name = self._clean(p.get("title"))
+                    addr = str(p.get("address") or "").strip()
+                    if name and addr:
+                        plats.append((name, addr))
             except Exception:
-                continue
-            for v in (j.get("zhubo") or []):
-                nm = str(v.get("title") or "").strip()
-                u = str(v.get("address") or "").strip()
-                img = str(v.get("img") or "")
-                if not nm or not u:
-                    continue
+                plats = []
+        if not plats:
+            plats = list(FALLBACK)
+        addrs = [a for _, a in plats]
+        try:
+            with ThreadPoolExecutor(max_workers=10) as ex:
+                results = list(ex.map(self._platform, addrs))
+        except Exception:
+            results = []
+            for a in addrs:
+                results.append(self._platform(a))
+        lines = ["#EXTM3U"]
+        for (gname, _), res in zip(plats, results):
+            for nm, u, img in res:
                 lines.append('#EXTINF:-1 tvg-name="%s" tvg-logo="%s" group-title="%s",%s' % (nm, img, gname, nm))
                 lines.append(u)
         if len(lines) <= 1:
