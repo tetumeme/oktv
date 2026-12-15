@@ -557,10 +557,10 @@
       "referer": "https://app.myfreecams.com/"
     },
     {
-      "name": "色播聚合",
-      "type": 0,
-      "url": "https://clun.top/lib/sbjh.m3u",
-      "ua": ""
+      "name": "色播聚合[py] v1",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/sebo_live.py?v=1",
+      "ext": "",
+      "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     }
   ],
   "doh": [
