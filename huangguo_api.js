@@ -1,5 +1,7 @@
 import { Spider } from "catvod";
 
+let NET = null;
+
 // huangguo_web_spider.js
 // 黄果短剧 · 接口版 Spider（FongMi / 影视TV QuickJS）
 // 与 huangguo-fongmi 的旧脚本相比：不抓页面 HTML、不依赖 assets 内置 crypto-js，
@@ -173,9 +175,8 @@ async function reqJson(url, method, body) {
         const payload = (typeof body === 'string') ? body : JSON.stringify(body);
         opts.headers['Content-Type'] = 'application/json';
         opts.body = payload;
-        opts.data = payload;
       }
-      const r = await req(u, opts);
+      const r = await NET.req(u, opts);
       if (!r || !r.content) continue;
       const code = Number(r.code);
       if (code === 200) {
@@ -567,12 +568,13 @@ const legacy = {
 
 
 class HuangguoApi extends Spider {
-  async init(extend) { try { legacy.init(extend); } catch (e) {} }
-  async homeContent(filter) { return await legacy.home(filter); }
-  async homeVideoContent() { return await legacy.homeVod(); }
-  async categoryContent(tid, pg, filter, extend) { return await legacy.category(tid, pg, filter, extend); }
-  async searchContent(key, quick, pg) { return await legacy.search(key, quick, pg || "1"); }
+  async init(extend) { NET = this.net; try { legacy.init(extend); } catch (e) {} }
+  async homeContent(filter) { NET = this.net; return await legacy.home(filter); }
+  async homeVideoContent() { NET = this.net; return await legacy.homeVod(); }
+  async categoryContent(tid, pg, filter, extend) { NET = this.net; return await legacy.category(tid, pg, filter, extend); }
+  async searchContent(key, quick, pg) { NET = this.net; return await legacy.search(key, quick, pg || "1"); }
   async detailContent(ids) {
+    NET = this.net;
     const arr = Array.isArray(ids) ? ids : (ids ? [ids] : []);
     const list = [];
     for (let i = 0; i < arr.length; i++) {
@@ -584,7 +586,7 @@ class HuangguoApi extends Spider {
     }
     return JSON.stringify({ list: list });
   }
-  async playerContent(flag, id, vipFlags) { return await legacy.play(flag, id, vipFlags); }
+  async playerContent(flag, id, vipFlags) { NET = this.net; return await legacy.play(flag, id, vipFlags); }
 }
 
 export default HuangguoApi;
