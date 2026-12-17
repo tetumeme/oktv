@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""JavGG (javgg.net) 自建源 v1 — 纯标准库实现。
+"""JavGG (javgg.net) 自建源 v2 — 纯标准库实现。
 
 站点结构（2026-12-17 实测；参考 GitHub fqomg/hipy-drpy2 的 jaychouqq/yingshi/py9/javGG.py
 与 bbnotcode/ph_js 的 javgg-mini-library README）：
@@ -382,12 +382,12 @@ class Spider(BaseSpider):
         parts = name.split(" ")
         code = parts[0] if parts else vid
         date = ""
-        m = re.search(r"<span[^>]*class=['\\"]date['\\"][^>]*>([^<]+)</span>", h)
+        m = re.search(r"<span[^>]*class='date'[^>]*>([^<]+)</span>", h)
         if m:
             date = self._clean(m.group(1))
         year = self._year(date)
         rt = ""
-        m = re.search(r"<span[^>]*class=['\\"]runtime['\\"][^>]*>([^<]+)</span>", h)
+        m = re.search(r"<span[^>]*class='runtime'[^>]*>([^<]+)</span>", h)
         if m:
             rt = self._clean(m.group(1))
         rows = self._rows(h)
@@ -407,15 +407,15 @@ class Spider(BaseSpider):
         type_name = genres[0] if genres else kind
         desc = self._desc(h, code)
         pic = ""
-        m = re.search(r"<img[^>]+itemprop=['\"]image['\"][^>]*>", h)
+        m = re.search(r"<img[^>]+itemprop='image'[^>]*>", h)
         if m:
-            sm = re.search(r'src=["\']([^"\']+)["\']', m.group(0))
+            sm = re.search(r"src='([^']+)'", m.group(0))
             if sm:
                 pic = sm.group(1)
         if not pic:
-            m = re.search(r"<img[^>]+class=['\"]cover['\"][^>]*>", h)
+            m = re.search(r"<img[^>]+class='cover'[^>]*>", h)
             if m:
-                sm = re.search(r'src=["\']([^"\']+)["\']', m.group(0))
+                sm = re.search(r"src='([^']+)'", m.group(0))
                 if sm:
                     pic = sm.group(1)
         if not pic:
@@ -423,10 +423,10 @@ class Spider(BaseSpider):
             if m:
                 pic = m.group(1)
         servers = []
-        for m in re.finditer(r"data-nume=['\"]\d+['\"][\s\S]{0,400}?data-text=['\"]([^'\"]+)['\"]", h):
+        for m in re.finditer(r"data-nume='\d+'[\s\S]{0,400}?data-text='([^']+)'", h):
             servers.append(self._clean(m.group(1)))
         iframes = []
-        for m in re.finditer(r"<iframe[^>]+src=['\"]([^'\"]+)['\"]", h):
+        for m in re.finditer(r"<iframe[^>]+src='([^']+)'", h):
             fu = m.group(1)
             if "google" in fu or "doubleclick" in fu or fu.startswith("about:"):
                 continue
@@ -462,7 +462,7 @@ class Spider(BaseSpider):
         if not h:
             return ""
         base = self._origin(final or embed)
-        m = re.search(r'data-api=["\']([^"\']+)["\']', h)
+        m = re.search(r'data-api="([^"]+)"', h)
         if m:
             api = m.group(1)
             if api.startswith("http"):
@@ -503,7 +503,7 @@ class Spider(BaseSpider):
                 u = str(j.get("streaming_url") or "").strip()
                 if u:
                     return u
-        m = re.search(r'https?://[^"\'\s<>]+\.m3u8[^"\'\s<>]*', h)
+        m = re.search(r"https?://[^'\s<>]+\.m3u8[^'\s<>]*", h)
         if m:
             return m.group(0)
         return ""
