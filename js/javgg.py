@@ -58,6 +58,17 @@ _CAT_CN = {
     "Chinese Porn": "中文成人", "4K": "4K",
 }
 
+_LABEL_CN = {
+    "LTX Demosaic": "LTX去马赛克", "LTX Reduce Mosaic": "LTX减马赛克",
+    "Big Tits": "巨乳", "Big breasts": "大胸", "Creampie": "中出",
+    "Married Woman": "人妻", "Beautiful Girl": "美少女", "Mature Woman": "熟女",
+    "Slender": "苗条", "Solowork": "独角戏", "Squirting": "潮吹", "Cowgirl": "女上位",
+    "Drama": "剧情", "Blowjob": "口交", "Facial": "颜射", "Cosplay": "角色扮演",
+    "Featured Actress": "精选女优", "Exclusive Distribution": "独家发行",
+    "Sample Video": "样片", "Hi-Def": "高清", "High Definition": "高画质",
+    "Titty Fuck": "乳交", "Slut": "淫荡",
+}
+
 try:
     from base.spider import Spider as BaseSpider
 except Exception:
@@ -87,6 +98,11 @@ class Spider(BaseSpider):
         t = html_lib.unescape(str(t or ""))
         t = re.sub(r"<[^>]+>", " ", t)
         return " ".join(t.split())
+
+    @staticmethod
+    def _cn(s):
+        s = str(s or "").strip()
+        return _LABEL_CN.get(s) or _CAT_CN.get(s) or s
 
     @staticmethod
     def _origin(u):
@@ -223,6 +239,8 @@ class Spider(BaseSpider):
             datestr = self._clean(dm.group(1)) if dm else ""
             fm = re.search(r'<div class="featu"[^>]*>([^<]+)</div>', blk)
             remark = self._clean(fm.group(1)) if fm else ""
+            if remark:
+                remark = self._cn(remark)
             out.append({
                 "vod_id": slug,
                 "vod_name": name or slug,
@@ -386,6 +404,9 @@ class Spider(BaseSpider):
         m = re.search(r"<span[^>]*class='runtime'[^>]*>([^<]+)</span>", h)
         if m:
             rt = self._clean(m.group(1))
+            rt = re.sub(r"(?i)\s*min[a-z]*\.?", "", rt).strip()
+            if rt:
+                rt = rt + " 分钟"
         rows = self._rows(h)
         cast = rows.get("Cast") or []
         cats = rows.get("Category") or []
@@ -401,6 +422,7 @@ class Spider(BaseSpider):
             kind = cats[0]
         remarks = " · ".join([x for x in (rt, kind) if x])
         type_name = genres[0] if genres else kind
+        type_name = self._cn(type_name)
         desc = self._desc(h, code)
         pic = ""
         m = re.search(r"<img[^>]+itemprop='image'[^>]*>", h)
