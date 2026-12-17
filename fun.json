@@ -2,9 +2,9 @@
   "sites": [
     {
       "key": "javgg",
-      "name": "JavGG[py] v2",
+      "name": "JavGG[py] v3",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/javgg.py?v=2",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/javgg.py?v=3",
       "ext": "",
       "searchable": 1,
       "quickSearch": 1,
