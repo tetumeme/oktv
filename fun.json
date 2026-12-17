@@ -1,6 +1,19 @@
 {
   "sites": [
     {
+      "key": "pornbaker",
+      "name": "PornBaker[py] v1",
+      "type": 3,
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/pornbaker.py?v=1",
+      "ext": "",
+      "searchable": 1,
+      "quickSearch": 1,
+      "style": {
+        "type": "rect",
+        "ratio": 1.78
+      }
+    },
+    {
       "key": "wbbb",
       "name": "歪比巴卜[py] v1",
       "type": 3,
