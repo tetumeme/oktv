@@ -134,7 +134,7 @@ class Spider(BaseSpider):
             name = self._clean(tm.group(1)) if tm else slug
             im = (re.search(r'data-src="(https?://[^"]+)"', win)
                   or re.search(r'data-src="(//[^"]+)"', win))
-            pic = self._fixpic(im.group(1)) if im else ""
+            pic = self._pic(self._fixpic(im.group(1))) if im else ""
             up = slug.upper()
             if "REDUCING" in up:
                 rem = "无码流出"
@@ -280,11 +280,11 @@ class Spider(BaseSpider):
         slug = url.rstrip("/").rsplit("/", 1)[-1]
         if not name:
             name = slug
-        pic = self._fixpic(ld.get("thumbnailUrl"))
+        pic = self._pic(self._fixpic(ld.get("thumbnailUrl")))
         if not pic:
             m = re.search(r'property="og:image"\s+content="([^"]+)"', h)
             if m:
-                pic = self._fixpic(m.group(1))
+                pic = self._pic(self._fixpic(m.group(1)))
         upd = str(ld.get("uploadDate") or "")
         year = upd[:4] if len(upd) >= 4 and upd[:4].isdigit() else ""
         desc = self._clean(ld.get("description"))
@@ -456,15 +456,46 @@ class Spider(BaseSpider):
         return {"parse": 1, "jx": 0, "playUrl": "", "url": durl,
                 "header": {"User-Agent": UA, "Referer": REFERER}}
 
+    # ---------- 封面代理 ----------
+
+    def _pic(self, u):
+        u = str(u or "").strip()
+        if not u.startswith("http"):
+            return u
+        try:
+            return self.proxyUrl({"u": u})
+        except Exception:
+            return u
+
+    def proxy(self, params=None):
+        u = ""
+        try:
+            u = str(params.get("u") or "")
+        except Exception:
+            u = ""
+        if not u:
+            return [404, "text/plain", "", {}]
+        if "&amp;" in u:
+            u = u.replace("&amp;", "&")
+        try:
+            req = Request(u, headers={"User-Agent": UA, "Referer": REFERER,
+                                      "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"})
+            with urlopen(req, timeout=20) as r:
+                body = r.read()
+                ct = r.headers.get("Content-Type") or "image/jpeg"
+            return [200, ct, body, {}]
+        except Exception:
+            return [404, "text/plain", "", {}]
+
+    def localProxy(self, param):
+        return self.proxy(param)
+
     def isVideoFormat(self, url):
         v = str(url or "").lower()
         return ".mp4" in v or ".m3u8" in v
 
     def manualVideoCheck(self):
         return False
-
-    def localProxy(self, param):
-        return None
 
     def getDependence(self):
         return []
