@@ -2,27 +2,14 @@
   "sites": [
     {
       "key": "javmost",
-      "name": "JavMost[py] v1",
+      "name": "JavMost[py] v2",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/javmost.py?v=1",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/javmost.py?v=2",
       "ext": "",
       "searchable": 1,
       "quickSearch": 1,
       "style": {
-        "type": "rect",
-        "ratio": 0.71
-      }
-    },
-    {
-      "key": "pornbaker",
-      "name": "PornBaker[py] v1",
-      "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/pornbaker.py?v=1",
-      "ext": "",
-      "searchable": 1,
-      "quickSearch": 1,
-      "style": {
-        "type": "rect",
+        "type": "list",
         "ratio": 1.78
       }
     },
