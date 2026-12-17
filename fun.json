@@ -9,7 +9,7 @@
       "searchable": 1,
       "quickSearch": 1,
       "style": {
-        "type": "list",
+        "type": "rect",
         "ratio": 1.78
       }
     },
