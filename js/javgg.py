@@ -10,8 +10,8 @@
   卡片：<article class="item movies"> 里 <img data-src|src="…-380x538.webp">
         + <div class="titlecontent">标题 + <h3><a>番号</a></h3> + <span>日期</span>；
         搜索页是 .result-item，图片本身就是横版 -303x188.jpg。
-  封面：卡片是竖图 -380x538，把尺寸后缀换成 -303x188 就是横版（实测存在），
-        所以封面统一走本地代理：先试横版，失败回退竖图。
+  封面：卡片是竖图 -380x538，去掉尺寸后缀就是原图（实测 800×541 横版，清晰），
+        所以封面走本地代理：先试原图，失败回退卡片给的地址。
   详情 /jav/{slug}/：h1 标题、span.date + span.runtime、.jav-info-rows 的
         Cast / Category / Genres / Maker / Label / Director、.content 里剧情文本、#coverimage 竖封面。
   播放：详情页 playeroptions 有 N 个服务器（f4scom/vidhide/vidara/dood），正文里按同样顺序
@@ -156,16 +156,12 @@ class Spider(BaseSpider):
             u = "https:" + u
         elif u.startswith("/"):
             u = self.host + u
-        alt = ""
-        m = re.search(r"-\d+x\d+(\.(?:webp|jpe?g|png))$", u, re.I)
+        big = ""
+        m = re.search(r"-\d+x\d+(\.[A-Za-z0-9]+)$", u)
         if m:
-            alt = u[:m.start()] + "-303x188" + m.group(1)
-        else:
-            m2 = re.search(r"(\.(?:webp|jpe?g|png))$", u, re.I)
-            if m2:
-                alt = u[:m2.start()] + "-303x188" + m2.group(1)
+            big = u[:m.start()] + m.group(1)
         try:
-            return self.proxyUrl({"u": u, "l": alt})
+            return self.proxyUrl({"u": u, "l": big})
         except Exception:
             return u
 
