@@ -181,6 +181,7 @@ class Spider(BaseSpider):
                 ym = re.search(r'(20\d{2})-\d{1,2}-\d{1,2}', t)
                 if ym:
                     year = ym.group(1)
+                    rem = t[ym.end():].strip(" -")
                 elif re.match(r'^\d{1,2}:\d{2}', t):
                     rem = t
             if not rem:
