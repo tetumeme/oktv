@@ -1,6 +1,19 @@
 {
   "sites": [
     {
+      "key": "madou18",
+      "name": "麻豆视频[py] v1",
+      "type": 3,
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/madou.py?v=1",
+      "ext": "",
+      "searchable": 1,
+      "quickSearch": 1,
+      "style": {
+        "type": "rect",
+        "ratio": 1.78
+      }
+    },
+    {
       "key": "javgg",
       "name": "JavGG[py] v4",
       "type": 3,
