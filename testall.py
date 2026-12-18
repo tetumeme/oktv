@@ -118,7 +118,7 @@ class Spider(BaseSpider):
                 {"type": "ending", "start": 60000, "end": 65000},
             ],
             "subs": [
-                {"url": SRT, "name": "测试字幕", "lang": "zh", "format": "srt"},
+                {"url": SRT, "name": "测试字幕", "lang": "zh"},
             ],
         }
 
