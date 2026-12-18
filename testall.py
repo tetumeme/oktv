@@ -85,7 +85,7 @@ class Spider(BaseSpider):
         return {"list": [{
             "vod_id": "t1",
             "vod_name": "【vod_name】测试片名（标题）",
-            "vod_pic": PIC2,
+            "vod_pic": PIC1,
             "type_name": "【type_name】类型",
             "vod_year": "2026",
             "vod_area": "【vod_area】地区",
