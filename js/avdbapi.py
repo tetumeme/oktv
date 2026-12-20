@@ -309,8 +309,58 @@ class Spider(BaseSpider):
             return final, raw.decode("utf-8", "ignore")
         return cur, ""
 
+    def _hd(self, r, name):
+        hd = r.get("headers") if isinstance(r, dict) else None
+        if isinstance(hd, dict):
+            for k in hd:
+                if str(k).lower() == name:
+                    return str(hd.get(k) or "")
+        return ""
+
+    def _net_get(self, url, headers):
+        try:
+            opt = {"method": "GET", "headers": dict(headers), "redirect": 0,
+                   "timeout": 20000, "callTimeout": 25000, "cookie": True}
+            r = self.net.req(url, opt)
+            return r if isinstance(r, dict) else None
+        except Exception as e:
+            self._err = type(e).__name__ + ":" + str(e)[:50]
+            return None
+
+    def _net_follow(self, url, headers):
+        from urllib.parse import urljoin as _uj, urlsplit as _us
+        cur = url
+        hd = dict(headers)
+        ref = str(hd.pop("Referer", "") or "")
+        for _ in range(6):
+            if ref:
+                hd["Referer"] = ref
+            r = self._net_get(cur, hd)
+            if r is None:
+                return cur, ""
+            if r.get("error"):
+                self._err = str(r.get("error"))[:70]
+                return cur, ""
+            try:
+                code = int(r.get("code") or 0)
+            except Exception:
+                code = 0
+            content = r.get("content")
+            if isinstance(content, bytes):
+                content = content.decode("utf-8", "ignore")
+            content = str(content or "")
+            if code in (301, 302, 303, 307, 308):
+                loc = self._hd(r, "location")
+                if loc:
+                    old = cur
+                    cur = _uj(cur, loc)
+                    sp0 = _us(old)
+                    ref = sp0.scheme + "://" + sp0.netloc + "/"
+                    continue
+            return cur, content
+        return cur, ""
+
     def playerContent(self, flag, id, vipFlags=None):
-        import http.cookiejar
         import urllib.request as _ur
         u = str(id or "")
         if "$" in u:
@@ -321,52 +371,66 @@ class Spider(BaseSpider):
             return {"parse": 1, "jx": 0, "playUrl": "", "url": u, "header": hd0}
         op = None
         try:
+            import http.cookiejar
+            import urllib.request as _ur2
             cj = http.cookiejar.CookieJar()
-            hs = [_ur.HTTPCookieProcessor(cj)]
-            class _NR(_ur.HTTPRedirectHandler):
+            hs = [_ur2.HTTPCookieProcessor(cj)]
+            class _NR(_ur2.HTTPRedirectHandler):
                 def redirect_request(self, req, fp, code, msg, headers, newurl):
                     return None
             hs.append(_NR())
             ctx = self._ssl_ctx()
             if ctx:
-                hs.append(_ur.HTTPSHandler(context=ctx))
-            op = _ur.build_opener(*hs)
+                hs.append(_ur2.HTTPSHandler(context=ctx))
+            op = _ur2.build_opener(*hs)
         except Exception:
             op = None
         acc = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
-        ch = {
-            "sec-ch-ua": chr(34) + "Not)A;Brand" + chr(34) + ";v=" + chr(34) + "8" + chr(34) + ", " + chr(34) + "Chromium" + chr(34) + ";v=" + chr(34) + "138" + chr(34) + ", " + chr(34) + "Android WebView" + chr(34) + ";v=" + chr(34) + "138" + chr(34),
-            "sec-ch-ua-mobile": "?1",
-            "sec-ch-ua-platform": chr(34) + "Android" + chr(34),
-            "Upgrade-Insecure-Requests": "1",
-        }
+        ch = {"sec-ch-ua": chr(39) + chr(34) + "Not)A;Brand" + chr(34) + ";v=" + chr(34) + "8" + chr(34) + ", " + chr(34) + "Chromium" + chr(34) + ";v=" + chr(34) + "138" + chr(34) + ", " + chr(34) + "Android WebView" + chr(34) + ";v=" + chr(34) + "138" + chr(34) + chr(39),
+              "sec-ch-ua-mobile": "?1",
+              "sec-ch-ua-platform": chr(39) + chr(34) + "Android" + chr(34) + chr(39),
+              "Upgrade-Insecure-Requests": "1"}
         base = {"User-Agent": UA_ANDROID, "Accept": acc,
                 "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
                 "Referer": "https://avdbapi.com/"}
-        variants = [
+        attempts = [
             dict(base, **ch, **{"Sec-Fetch-Dest": "iframe", "Sec-Fetch-Mode": "navigate",
                                 "Sec-Fetch-Site": "cross-site"}),
             dict(base, **ch),
             dict(base),
         ]
+        has_net = hasattr(self, "net")
         page = ""
         final = u
         diag = ""
-        for hd in variants:
-            f2, p2 = self._fetch(u, hd, op)
+        for hd in attempts:
+            f2 = u
+            p2 = ""
+            if has_net:
+                f2, p2 = self._net_follow(u, hd)
+            if not p2:
+                f2b, p2b = self._fetch(u, hd, op)
+                if p2b:
+                    f2, p2 = f2b, p2b
             if p2 and "helvid.com" in p2 and "/login" not in f2:
                 final, page = f2, p2
                 break
             d2 = "%s len=%d %s" % (str(f2)[-36:], len(p2 or ""),
-                                   re.sub(r"\s+", " ", (p2 or ""))[:70])
+                                   re.sub(r"\s+", " ", (p2 or ""))[:50])
+            if getattr(self, "_err", ""):
+                d2 += " err=" + str(self._err)[:44]
+                self._err = ""
             jm = re.search(r"https?://[A-Za-z0-9._-]+playfree\.(?:cyou|sbs)\S+", p2 or "")
             if jm:
                 j2 = html_lib.unescape(jm.group(0))
                 j2 = j2.replace(chr(92) + "/", "/")
                 j2 = j2.strip(chr(34) + chr(39) + chr(92) + ",;")
-                f3, p3 = self._fetch(j2, {"User-Agent": UA_ANDROID, "Accept": acc,
-                                          "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
-                                          "Referer": "https://playrandom.click/"}, op)
+                hd3 = {"User-Agent": UA_ANDROID, "Accept": acc,
+                       "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+                       "Referer": "https://playrandom.click/"}
+                f3, p3 = self._net_follow(j2, hd3) if has_net else (j2, "")
+                if not p3:
+                    f3, p3 = self._fetch(j2, hd3, op)
                 if p3 and "helvid.com" in p3:
                     final, page = f3, p3
                     break
@@ -376,14 +440,14 @@ class Spider(BaseSpider):
             return {"parse": 1, "jx": 0, "playUrl": "", "url": u,
                     "header": hd0, "msg": "embed 页未返回播放数据 【" + diag + "】"}
         urls = []
-        for mm in re.finditer(r"https?://helvid\.com/[A-Za-z0-9/_\-]+(?:\?[^\"'<>\s]+)?", page):
-            x1 = html_lib.unescape(mm.group(0)).strip()
+        for mm in re.finditer(r"https?://helvid\.com/\S+", page):
+            x1 = html_lib.unescape(mm.group(0)).split()[0].strip(chr(34) + chr(39) + ")<>;,")
             if x1 and x1 not in urls:
                 urls.append(x1)
         pick = [x2 for x2 in urls if "/m/" in x2] or urls
         if not pick:
             return {"parse": 1, "jx": 0, "playUrl": "", "url": u,
-                    "header": hd0, "msg": "未解析到 helvid 流地址"}
+                    "header": hd0, "msg": "未解析到 helvid 流地址 len=%d" % len(page)}
         from urllib.parse import urlsplit as _usp
         sp = _usp(final)
         ref_origin = sp.scheme + "://" + sp.netloc + "/"
