@@ -5,6 +5,7 @@
 # 字段：name/movie_code/poster_url/year/quality/time/actor/director/country/description/type_name
 # 播放：episodes.server_data 里的 link_embed（playrandom.click/play/index/{slug}）
 
+import html as html_lib
 import json
 import re
 import ssl
@@ -14,6 +15,8 @@ from urllib.request import Request, urlopen
 API = "https://avdbapi.com/api.php/provide/vod"
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36")
+UA_ANDROID = ("Mozilla/5.0 (Linux; Android 16; PKM110 Build/BP2A.250605.015) "
+              "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.7204.179 Mobile Safari/537.36")
 
 DEF_CATS = [
     {"type_id": "1", "type_name": "Censored"},
@@ -264,14 +267,77 @@ class Spider(BaseSpider):
             "vod_play_url": play_url,
         }]}
 
+    def _fetch(self, url, headers, opener=None, timeout=20):
+        import urllib.request as _ur
+        try:
+            req = _ur.Request(url, headers=headers)
+            if opener is not None:
+                resp = opener.open(req, timeout=timeout)
+            else:
+                ctx = self._ssl_ctx()
+                resp = _ur.urlopen(req, timeout=timeout, context=ctx) if ctx else _ur.urlopen(req, timeout=timeout)
+            raw = resp.read()
+            final = resp.geturl() or url
+            try:
+                resp.close()
+            except Exception:
+                pass
+            return final, raw.decode("utf-8", "ignore")
+        except Exception:
+            return url, ""
+
     def playerContent(self, flag, id, vipFlags=None):
+        import http.cookiejar
+        import urllib.request as _ur
         u = str(id or "")
         if "$" in u:
             u = u.split("$")[-1]
-        header = {"User-Agent": UA, "Referer": "https://avdbapi.com/"}
-        if u.startswith("http"):
-            return {"parse": 1, "jx": 0, "playUrl": "", "url": u, "header": header}
-        return {"parse": 1, "jx": 0, "playUrl": "", "url": u, "header": header}
+        u = u.strip()
+        hd0 = {"User-Agent": UA_ANDROID, "Referer": "https://avdbapi.com/"}
+        if not u.startswith("http"):
+            return {"parse": 1, "jx": 0, "playUrl": "", "url": u, "header": hd0}
+        op = None
+        try:
+            cj = http.cookiejar.CookieJar()
+            hs = [_ur.HTTPCookieProcessor(cj)]
+            ctx = self._ssl_ctx()
+            if ctx:
+                hs.append(_ur.HTTPSHandler(context=ctx))
+            op = _ur.build_opener(*hs)
+        except Exception:
+            op = None
+        acc = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8"
+        variants = [
+            {"User-Agent": UA_ANDROID, "Accept": acc,
+             "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+             "Referer": "https://avdbapi.com/",
+             "Sec-Fetch-Dest": "iframe", "Sec-Fetch-Mode": "navigate",
+             "Sec-Fetch-Site": "cross-site"},
+            {"User-Agent": UA_ANDROID, "Accept": acc,
+             "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+             "Referer": "https://avdbapi.com/"},
+        ]
+        page = ""
+        final = u
+        for hd in variants:
+            final, page = self._fetch(u, hd, op)
+            if page and "helvid.com" in page and "/login" not in final:
+                break
+            page = ""
+        if not page:
+            return {"parse": 1, "jx": 0, "playUrl": "", "url": u,
+                    "header": hd0, "msg": "embed 页未返回播放数据"}
+        urls = []
+        for mm in re.finditer(r"https?://helvid\.com/[A-Za-z0-9/_\-]+(?:\?[^\"'<>\s]+)?", page):
+            x1 = html_lib.unescape(mm.group(0)).strip()
+            if x1 and x1 not in urls:
+                urls.append(x1)
+        pick = [x2 for x2 in urls if "/m/" in x2] or urls
+        if not pick:
+            return {"parse": 1, "jx": 0, "playUrl": "", "url": u,
+                    "header": hd0, "msg": "未解析到 helvid 流地址"}
+        return {"parse": 0, "jx": 0, "playUrl": "", "url": pick[0],
+                "header": {"User-Agent": UA_ANDROID, "Referer": final}}
 
     def isVideoFormat(self, url):
         u = str(url or "").lower()
