@@ -268,23 +268,46 @@ class Spider(BaseSpider):
         }]}
 
     def _fetch(self, url, headers, opener=None, timeout=20):
+        import urllib.error as _ue
         import urllib.request as _ur
-        try:
-            req = _ur.Request(url, headers=headers)
-            if opener is not None:
-                resp = opener.open(req, timeout=timeout)
-            else:
-                ctx = self._ssl_ctx()
-                resp = _ur.urlopen(req, timeout=timeout, context=ctx) if ctx else _ur.urlopen(req, timeout=timeout)
+        from urllib.parse import urljoin, urlsplit
+        cur = url
+        hd = dict(headers or {})
+        ref = hd.pop("Referer", "") or ""
+        for _ in range(6):
+            if ref:
+                hd["Referer"] = ref
+            req = _ur.Request(cur, headers=hd)
+            try:
+                if opener is not None:
+                    resp = opener.open(req, timeout=timeout)
+                else:
+                    ctx = self._ssl_ctx()
+                    resp = _ur.urlopen(req, timeout=timeout, context=ctx) if ctx else _ur.urlopen(req, timeout=timeout)
+            except _ue.HTTPError as e:
+                code = e.code
+                loc = e.headers.get("Location") if e.headers else ""
+                try:
+                    e.read()
+                except Exception:
+                    pass
+                if code in (301, 302, 303, 307, 308) and loc:
+                    old = cur
+                    cur = urljoin(cur, loc)
+                    sp0 = urlsplit(old)
+                    ref = sp0.scheme + "://" + sp0.netloc + "/"
+                    continue
+                return cur, ""
+            except Exception:
+                return cur, ""
             raw = resp.read()
-            final = resp.geturl() or url
+            final = cur
             try:
                 resp.close()
             except Exception:
                 pass
             return final, raw.decode("utf-8", "ignore")
-        except Exception:
-            return url, ""
+        return cur, ""
 
     def playerContent(self, flag, id, vipFlags=None):
         import http.cookiejar
@@ -300,6 +323,10 @@ class Spider(BaseSpider):
         try:
             cj = http.cookiejar.CookieJar()
             hs = [_ur.HTTPCookieProcessor(cj)]
+            class _NR(_ur.HTTPRedirectHandler):
+                def redirect_request(self, req, fp, code, msg, headers, newurl):
+                    return None
+            hs.append(_NR())
             ctx = self._ssl_ctx()
             if ctx:
                 hs.append(_ur.HTTPSHandler(context=ctx))
@@ -336,8 +363,11 @@ class Spider(BaseSpider):
         if not pick:
             return {"parse": 1, "jx": 0, "playUrl": "", "url": u,
                     "header": hd0, "msg": "未解析到 helvid 流地址"}
+        from urllib.parse import urlsplit as _usp
+        sp = _usp(final)
+        ref_origin = sp.scheme + "://" + sp.netloc + "/"
         return {"parse": 0, "jx": 0, "playUrl": "", "url": pick[0],
-                "header": {"User-Agent": UA_ANDROID, "Referer": final}}
+                "header": {"User-Agent": UA_ANDROID, "Referer": ref_origin}}
 
     def isVideoFormat(self, url):
         u = str(url or "").lower()
