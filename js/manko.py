@@ -247,7 +247,11 @@ class Spider(BaseSpider):
                 remark = str(score)
         if vid and title:
             self._names[vid] = title
-        return {"vod_id": vid, "vod_name": title, "vod_pic": pic, "vod_remarks": remark}
+        year = str(it.get("startyear") or "")
+        if not year:
+            year = str(it.get("share_date") or "")[:4]
+        return {"vod_id": vid, "vod_name": title, "vod_pic": pic,
+                "vod_remarks": remark, "vod_year": year}
 
     def _list(self, tid, page):
         q = "page=" + str(page) + "&size=24&can_manko=true"
@@ -363,12 +367,17 @@ class Spider(BaseSpider):
             if u.startswith("http"):
                 play = "正片$" + self._proxy(u)
 
+        year = str(d.get("share_date") or "")[:4]
+        dur = str(d.get("video_duration") or "")
+        if dur in ("0", ""):
+            dur = ""
         return {"list": [{
             "vod_id": vid,
-            "vod_name": (title + " " + desc) if desc else title,
+            "vod_name": title,
             "vod_pic": pic,
-            "vod_remarks": "" if play else "无在线源",
-            "vod_content": content if content else title,
+            "vod_remarks": dur if dur else ("" if play else "无在线源"),
+            "vod_year": year,
+            "vod_content": desc,
             "vod_play_from": "Manko",
             "vod_play_url": play,
         }]}

@@ -143,12 +143,21 @@ class Spider(BaseSpider):
         if tags:
             info.append("标签 " + " / ".join(tags[:6]))
         play = (nm + "$" + ifr.group(1)) if ifr else ""
+        dm = re.search(r'class="video-description"[^>]*>([\s\S]{0,1500}?)</div>', h or "")
+        desc = self._clean(dm.group(1)) if dm else ""
+        ym = re.search(r'datePublished[^>]*content="(\d{4})', h or "")
+        year = ym.group(1) if ym else ""
+        type_name = " · ".join(tags[:3]) if tags else ""
+        actor = " / ".join(acts[:4]) if acts else ""
         return {"list": [{
             "vod_id": url,
             "vod_name": nm,
             "vod_pic": self._pic(pic.group(1)) if pic else "",
+            "type_name": type_name,
+            "vod_actor": actor,
+            "vod_year": year,
             "vod_remarks": dur.group(1) if dur else "",
-            "vod_content": " · ".join(info),
+            "vod_content": desc,
             "vod_play_from": "Streamtape",
             "vod_play_url": play,
         }]}

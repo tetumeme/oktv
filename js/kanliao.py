@@ -152,7 +152,19 @@ class Spider(BaseSpider):
                 pm = re.search("(?:data-src|src)=\"([^\"]+)\"", seg)
             if pm:
                 pic = self._abs(pm.group(1))
-            out.append({"vod_id": vid, "vod_name": name, "vod_pic": pic, "vod_remarks": ""})
+            cat = ""
+            year = ""
+            im = re.search(r'post-card-info[^>]*>([\s\S]{0,600}?)</div>', seg)
+            if im:
+                blk = im.group(1)
+                ym = re.search(r'datePublished[^>]*content="(\d{4})', blk)
+                if ym:
+                    year = ym.group(1)
+                cm = re.findall(r'<span(?![^>]*itemprop)[^>]*>\s*([^<]{1,16}?)\s*</span>', blk)
+                if cm:
+                    cat = self._clean(cm[-1])
+            out.append({"vod_id": vid, "vod_name": name, "vod_pic": pic,
+                        "vod_remarks": "", "type_name": cat, "vod_year": year})
         return out
 
     def _classes(self, h):
@@ -246,15 +258,11 @@ class Spider(BaseSpider):
                 if t and t != title and t not in TAG_NOISE and t not in tags:
                     tags.append(t)
 
-        parts = []
-        if desc:
-            parts.append(desc)
-        if tags:
-            parts.append("标签：" + " · ".join(tags[:8]))
+        year = ""
         m = re.search(r'itemprop="datePublished"[^>]*content="([^"]+)"', h)
         if m:
-            parts.append("发布：" + self._clean(m.group(1))[:10])
-        content = "\n".join(parts)
+            year = self._clean(m.group(1))[:4]
+        content = desc
 
         plays = []
         for cm in re.finditer("data-config=(?:'([^']*)'|\"([^\"]*)\")", h):
@@ -296,7 +304,9 @@ class Spider(BaseSpider):
             "vod_name": title,
             "vod_pic": pic,
             "vod_remarks": "" if play else "无线路",
-            "vod_content": content or title,
+            "type_name": " · ".join(tags[:3]),
+            "vod_year": year,
+            "vod_content": content,
             "vod_play_from": "今日看料",
             "vod_play_url": play,
         }]}

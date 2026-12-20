@@ -115,12 +115,17 @@ class Spider(BaseSpider):
             vid = str(v.get("vod_id") or "")
             if not vid:
                 continue
-            out.append({
+            card = {
                 "vod_id": vid,
                 "vod_name": str(v.get("vod_name") or vid),
                 "vod_pic": str(v.get("vod_pic") or ""),
                 "vod_remarks": str(v.get("vod_remarks") or ""),
-            })
+            }
+            if v.get("type_name"):
+                card["type_name"] = str(v.get("type_name"))
+            if v.get("vod_year"):
+                card["vod_year"] = str(v.get("vod_year"))
+            out.append(card)
         return out
 
     def _classes(self, j):
@@ -261,23 +266,13 @@ class Spider(BaseSpider):
             b = re.sub(r"\W", "", name)
             if a and (a == b or b.startswith(a) or a.startswith(b)):
                 content = ""
-        meta = []
-        if v.get("vod_year"):
-            meta.append(str(v.get("vod_year")))
-        if v.get("vod_area"):
-            meta.append(str(v.get("vod_area")))
-        if v.get("vod_actor"):
-            meta.append(str(v.get("vod_actor")))
-        if v.get("vod_remarks"):
-            meta.append(str(v.get("vod_remarks")))
         body = content
-        if meta:
-            body = (content + "\n" if content else "") + " · ".join(meta)
         return {"list": [{
             "vod_id": vid,
             "vod_name": str(v.get("vod_name") or vid),
             "vod_pic": str(v.get("vod_pic") or ""),
             "vod_remarks": str(v.get("vod_remarks") or ""),
+            "type_name": str(v.get("type_name") or ""),
             "vod_year": str(v.get("vod_year") or ""),
             "vod_area": str(v.get("vod_area") or ""),
             "vod_actor": str(v.get("vod_actor") or ""),

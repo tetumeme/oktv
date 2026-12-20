@@ -211,10 +211,26 @@ class Spider(BaseSpider):
             content = content[len(title):].strip()
         if content == title:
             content = ""
+        year = ""
+        ym = re.search(r"(\d{4})-\d{2}-\d{2}", html or "")
+        if ym:
+            year = ym.group(1)
+        tags = re.findall(r'single-video-tag[\s\S]{0,200}?</span>&nbsp;([^<]{1,30})</a>', html or "")
+        tnames = []
+        for tg in tags:
+            tg = html_parser.unescape(tg).strip()
+            if tg and tg not in tnames:
+                tnames.append(tg)
+        type_name = " · ".join(tnames[:3])
+        durm = re.search(r'<div class="duration">\s*([\d:]{2,10})', html or "")
+        dur = durm.group(1).strip() if durm else ""
         return {'list': [{
             "vod_id": vid,
             "vod_name": title,
             "vod_pic": pic,
+            "type_name": type_name,
+            "vod_year": year,
+            "vod_remarks": dur,
             "vod_content": content,
             "vod_play_from": "Hanime",
             "vod_play_url": "#".join(play_parts)

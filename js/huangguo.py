@@ -374,12 +374,7 @@ class Spider(BaseSpider):
                 eps.append((label, "/video/" + ec))
             eps = self._sort_eps(eps)
             total = self._first(TOTAL_RE, html)
-            lines = []
-            if total:
-                lines.append("【共】%s 集" % total)
-            if desc:
-                lines.append(desc)
-            item["vod_content"] = "\n".join(lines)
+            item["vod_content"] = desc
             item["vod_remarks"] = ("全%s集" % total) if total else ("共%d集" % len(eps))
             if eps:
                 self._lines(item, eps)

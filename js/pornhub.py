@@ -192,11 +192,31 @@ class Spider(BaseSpider):
             seen.add(u)
             uniq.append((ht, u))
         play = "#".join(["%dP$%s" % (ht, u) for ht, u in uniq])
+        year = ""
+        ym = re.search(r'"uploadDate"\s*:\s*"(\d{4})', h)
+        if ym:
+            year = ym.group(1)
+        remark = ""
+        du = re.search(r'"duration"\s*:\s*"?(\d+)"?', h)
+        if du:
+            sec = int(du.group(1))
+            if sec >= 3600:
+                remark = "%d:%02d:%02d" % (sec // 3600, (sec % 3600) // 60, sec % 60)
+            elif sec > 0:
+                remark = "%d:%02d" % (sec // 60, sec % 60)
+        actor = ""
+        am = re.search(r'"author"\s*:\s*\{\s*"@type"\s*:\s*"Person"\s*,\s*"name"\s*:\s*"([^"]+)"', h)
+        if am:
+            actor = am.group(1)
+        if not remark:
+            remark = ("%d 条线路" % len(uniq)) if uniq else ""
         return {"list": [{
             "vod_id": vk,
             "vod_name": title,
             "vod_pic": pic,
-            "vod_remarks": ("%d 条线路" % len(uniq)) if uniq else "",
+            "vod_actor": actor,
+            "vod_year": year,
+            "vod_remarks": remark,
             "vod_content": "",
             "vod_play_from": "Pornhub",
             "vod_play_url": play,

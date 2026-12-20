@@ -369,16 +369,11 @@ class Spider(BaseSpider):
                 i += 1
         else:
             eps.append(("正片", "ep|%s|1" % vid))
-        lines = []
-        if total:
-            lines.append("【共】%d 集" % total)
-        if desc:
-            lines.append(desc)
         return {
             "vod_id": "detail/%s" % vid,
             "vod_name": name,
             "vod_pic": pic,
-            "vod_content": "\n".join(lines),
+            "vod_content": desc,
             "vod_remarks": ("全%d集" % total) if total else "",
             "vod_play_from": "AI绅士短剧",
             "vod_play_url": "#".join(["%s$%s" % (lb, pid) for lb, pid in eps]),

@@ -628,36 +628,15 @@ class Spider(_BaseSpider):
         vod_name = info.get("name") or clean_id
         vod_pic = info.get("pic") or ""
         type_name = info.get("tags") or "肉视频"
-        lines = []
         dsc = info.get("desc") or ""
-        if dsc and dsc.strip() != vod_name.strip():
-            lines.append(dsc)
-        meta = []
-        if info.get("vid"):
-            meta.append(str(info["vid"]))
-        if info.get("duration"):
-            meta.append(str(info["duration"]))
-        if info.get("tags"):
-            meta.append(str(info["tags"]))
-        if info.get("views"):
-            meta.append("%s 次观看" % info["views"])
-        if info.get("series"):
-            if info.get("ep_label"):
-                meta.append("%s（%s）" % (info["series"], info["ep_label"]))
-            else:
-                meta.append(str(info["series"]))
-        if meta:
-            lines.append(" · ".join(meta))
-        if info.get("ref"):
-            lines.append("来源：%s" % info["ref"])
-        vod_content = "\n".join(lines)
+        vod_content = dsc if dsc.strip() != vod_name.strip() else ""
         eps = info.get("eps") or []
         if len(eps) > 1:
             play_url = "#".join(["%s$%s" % (label, eid) for label, eid in eps])
             vod_remarks = info.get("ep_label") or ("共 %d 集" % len(eps))
         else:
             play_url = "正片播放$%s" % clean_id
-            vod_remarks = info.get("vid") or ""
+            vod_remarks = info.get("duration") or (info.get("vid") or "")
         vod = {"vod_id": clean_id, "vod_name": vod_name, "vod_remarks": vod_remarks, "vod_pic": vod_pic, "type_name": type_name, "vod_content": vod_content, "vod_play_from": self.getName(), "vod_play_url": play_url}
         return {"list": [vod]}
 

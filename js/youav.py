@@ -144,28 +144,20 @@ class Spider(BaseSpider):
         play_url = str(it.get("vod_play_url") or "")
         play_from = str(it.get("vod_play_from") or "youavhub")
         content = str(it.get("vod_content") or it.get("vod_blurb") or "").strip()
-        lines = []
-        if content:
-            lines.append(content)
-        meta = []
-        if it.get("vod_year"):
-            meta.append(str(it.get("vod_year")))
-        if it.get("vod_area"):
-            meta.append(str(it.get("vod_area")))
-        if it.get("vod_actor"):
-            meta.append(str(it.get("vod_actor")))
-        if it.get("vod_remarks"):
-            meta.append(str(it.get("vod_remarks")))
-        if meta and (content or len(meta) >= 2):
-            lines.append(" · ".join(meta))
+        year = str(it.get("vod_year") or "")
+        if year == "0":
+            year = ""
         return {"list": [{
             "vod_id": vid,
             "vod_name": str(it.get("vod_name") or vid),
             "vod_pic": str(it.get("vod_pic") or ""),
-            "vod_year": str(it.get("vod_year") or ""),
+            "type_name": str(it.get("type_name") or ""),
+            "vod_year": year,
             "vod_area": str(it.get("vod_area") or ""),
+            "vod_actor": str(it.get("vod_actor") or ""),
+            "vod_director": str(it.get("vod_director") or ""),
             "vod_remarks": str(it.get("vod_remarks") or ""),
-            "vod_content": "\n".join(lines),
+            "vod_content": content,
             "vod_play_from": play_from,
             "vod_play_url": play_url,
         }]}

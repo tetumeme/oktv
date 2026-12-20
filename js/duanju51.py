@@ -128,12 +128,14 @@ class Spider(BaseSpider):
             if not p:
                 p = re.search(r'<img[^>]+src="([^"]+)"', blk)
             e = re.search(r'__episode">([^<]*)<', blk)
+            tg = re.findall(r'class="hg-tag"[^>]*>([^<]{1,20})<', blk)
             seen.add(vid)
             out.append({
                 "vod_id": vid,
                 "vod_name": name,
                 "vod_pic": HOST + "/share/video/" + vid + "/cover",
                 "vod_remarks": self._clean(e.group(1)) if e else "",
+                "type_name": " · ".join(tg[:2]),
             })
         return out
 
@@ -219,11 +221,35 @@ class Spider(BaseSpider):
         if total > 300:
             total = 300
         eps = [("第%d集" % i, "dj51:%s:%d" % (vid, i)) for i in range(1, total + 1)]
+        genre = []
+        gm = re.search(r'"genre"\s*:\s*\[([^\]]{0,300})\]', h or "")
+        if gm:
+            for gg in re.findall(r'"([^"]{1,20})"', gm.group(1)):
+                if gg not in genre:
+                    genre.append(gg)
+        type_name = " · ".join(genre[:3])
+        year = ""
+        ym = re.search(r'"datePublished"\s*:\s*"(\d{4})', h or "")
+        if ym:
+            year = ym.group(1)
+        dur = ""
+        dm2 = re.search(r'"duration"\s*:\s*"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?"', h or "")
+        if dm2:
+            hh2 = int(dm2.group(1) or 0)
+            mm2 = int(dm2.group(2) or 0)
+            ss2 = int(dm2.group(3) or 0)
+            if hh2:
+                dur = "%d:%02d:%02d" % (hh2, mm2, ss2)
+            elif mm2 or ss2:
+                dur = "%d:%02d" % (mm2, ss2)
+        remark = " · ".join([x for x in (dur, type_name) if x]) or (("共%d集" % len(eps)) if len(eps) > 1 else diag)
         return {"list": [{
             "vod_id": vid,
             "vod_name": name,
             "vod_pic": pic,
-            "vod_remarks": ("共%d集" % len(eps)) if len(eps) > 1 else diag,
+            "type_name": type_name,
+            "vod_year": year,
+            "vod_remarks": remark,
             "vod_content": desc,
             "vod_play_from": "51短剧",
             "vod_play_url": "#".join(["%s$%s" % (lb, u) for lb, u in eps]),
