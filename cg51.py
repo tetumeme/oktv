@@ -558,6 +558,22 @@ class Spider(BaseSpider):
             if u and u not in urls:
                 urls.append(u)
         if not urls:
+            subs = self._sub_links(h)
+            if subs:
+                eps = []
+                for nm, sid in subs:
+                    nm = nm.replace("$", " ").replace("#", " ").strip() or sid
+                    eps.append("%s$sub:%s" % (nm, sid))
+                return {"list": [{
+                    "vod_id": vid,
+                    "vod_name": name or vid,
+                    "vod_pic": pic,
+                    "type_name": type_name,
+                    "vod_year": year,
+                    "vod_content": desc,
+                    "vod_play_from": "51吃瓜",
+                    "vod_play_url": "#".join(eps),
+                }]}
             return {"list": [], "msg": "无播放地址 len=%d attr=%d cfg=%d js=%d" % (len(h), len(re.findall("data-config", h)), len(cfgs), urls_ok)}
 
         if len(urls) == 1:
@@ -575,11 +591,64 @@ class Spider(BaseSpider):
             "vod_play_url": play,
         }]}
 
+    def _sub_links(self, h):
+        out = []
+        seen = set()
+        s = str(h or "")
+        i = s.find("articleBody")
+        if i >= 0:
+            s = s[i:]
+        k = s.find('<div class="post-near')
+        if k > 0:
+            s = s[:k]
+        pat = r'<a([^>]+)href="(?:https?://[^"/]+)?/archives/(\d+)/"[^>]*>([\s\S]{1,200}?)</a>'
+        for m in re.finditer(pat, s):
+            txt = self._txt(m.group(3))
+            if not txt:
+                continue
+            if "详情" not in txt and "btn" not in m.group(1):
+                continue
+            sid = m.group(2)
+            if sid in seen:
+                continue
+            seen.add(sid)
+            nm = txt
+            if "点我查看详情帖" in nm:
+                nm = nm.split("点我查看详情帖", 1)[1]
+            elif "点击查看详情" in nm:
+                nm = nm.split("点击查看详情", 1)[0]
+            elif "查看详情" in nm:
+                nm = nm.split("查看详情", 1)[0]
+            nm = re.sub(r"^[👉➡→\s]+", "", nm)
+            nm = nm.strip(" ｜|→-…")
+            if not nm:
+                nm = sid
+            out.append((nm, sid))
+        return out
+
     def playerContent(self, flag, id, vipFlags=None):
         u = str(id or "")
         if "$" in u:
             u = u.split("$")[-1]
         header = {"User-Agent": UA, "Referer": self.host + "/"}
+        if u.startswith("sub:"):
+            sid = u[4:].strip()
+            h2 = self._get("%s/archives/%s/" % (self.host, sid))
+            hit = ""
+            for c in self._cfgs(h2):
+                try:
+                    j = json.loads(html_lib.unescape(c))
+                except Exception:
+                    continue
+                vv = j.get("video") if isinstance(j.get("video"), dict) else {}
+                uu = str(j.get("url") or vv.get("url") or "").strip()
+                if uu.startswith("http"):
+                    hit = uu
+                    break
+            if not hit:
+                return {"parse": 1, "jx": 0, "playUrl": "", "url": "",
+                        "header": header, "msg": "子帖无播放地址：" + sid}
+            u = hit
         if u.startswith("http"):
             return {"parse": 0, "jx": 0, "playUrl": "", "url": u, "header": header}
         return {"parse": 1, "jx": 0, "playUrl": "", "url": u, "header": header}
