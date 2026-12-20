@@ -430,30 +430,76 @@ class Spider(BaseSpider):
             if not media_id:
                 media_id = vid
                 media_ep = ep
-            api_url = "%s/huangguo.php?ac=play&id=%s&ep=%s&_=%d" % (
-                self.host, quote(str(media_id)), quote(str(media_ep)),
-                int(time.time() * 1000))
-            txt = self._open(api_url, referer=self.host + path, ajax=True)
-            media = ""
-            try:
-                j = json.loads(txt or "{}")
-                media = str(j.get("url") or "")
-            except Exception:
-                media = ""
+            api_path = ("/api/play?url="
+                        + quote("https://huangguoai.io/video/%s/" % media_id, safe="")
+                        + "&ep=" + quote(str(media_ep), safe=""))
+            media = self._hg_play(api_path)
             if not media:
                 return {"parse": 1, "jx": 0, "playUrl": "", "url": "",
                         "msg": "取播放地址失败：" + (self._err or "empty")}
-            if not media.startswith("http"):
-                media = self.host + media
             return {
                 "parse": 0, "jx": 0, "playUrl": "",
-                "url": self._proxy(media),
+                "url": media,
                 "header": {"Referer": self.host + "/", "User-Agent": UA},
                 "format": "application/x-mpegURL",
             }
         except Exception as e:
             return {"parse": 0, "jx": 0, "playUrl": "", "url": "",
                     "msg": "播放失败：" + type(e).__name__}
+
+    def _hg_workers(self):
+        cached = getattr(self, "_hgw", None)
+        if cached:
+            return cached
+        import base64 as _b64
+        out = []
+        txt = self._open(self.host + "/huangguo-web/worker-config.js",
+                         referer=self.host + "/")
+        for mm in re.finditer(r'"([A-Za-z0-9+/]{30,}={0,2})"', txt or ""):
+            try:
+                u = _b64.b64decode(mm.group(1)).decode("utf-8", "ignore")
+            except Exception:
+                continue
+            if u.startswith("http") and u not in out:
+                out.append(u.rstrip("/"))
+        self._hgw = out
+        return out
+
+    def _hg_play(self, pathq):
+        import hashlib
+        import hmac
+        import time
+        import urllib.request
+        secret = "hg-dx150-2026-11-w7Qm4pLz"
+        win = int(time.time()) // 300
+        sig = hmac.new(secret.encode("utf-8"),
+                       ("%d\n%s" % (win, pathq)).encode("utf-8"),
+                       hashlib.sha256).hexdigest()
+        hd = {
+            "User-Agent": UA,
+            "Accept": "application/json, text/plain, */*",
+            "X-HG-Ts": str(win * 300),
+            "X-HG-Sig": sig,
+        }
+        for base in self._hg_workers()[:4]:
+            try:
+                req = urllib.request.Request(base + pathq, headers=hd)
+                resp = urllib.request.urlopen(req, timeout=12,
+                                              context=self._ssl_ctx())
+                txt = resp.read().decode("utf-8", "ignore")
+                try:
+                    resp.close()
+                except Exception:
+                    pass
+                j = json.loads(txt)
+                u = str(j.get("url") or "").strip()
+                if u.startswith("http"):
+                    self._err = ""
+                    return u
+                self._err = "no url"
+            except Exception as e:
+                self._err = type(e).__name__
+        return ""
 
     def _rw(self, text, base):
         out = []
