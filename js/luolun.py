@@ -492,7 +492,9 @@ class Spider(BaseSpider):
                 except Exception:
                     pass
                 j = json.loads(txt)
-                u = str(j.get("url") or "").strip()
+                u = str(j.get("proxy") or "").strip()
+                if not u.startswith("http"):
+                    u = str(j.get("url") or "").strip()
                 if u.startswith("http"):
                     self._err = ""
                     return u
