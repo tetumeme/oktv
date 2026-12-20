@@ -145,7 +145,9 @@ class Spider(BaseSpider):
         play = (nm + "$" + ifr.group(1)) if ifr else ""
         dm = re.search(r'class="video-description"[^>]*>([\s\S]{0,1500}?)</div>', h or "")
         desc = self._clean(dm.group(1)) if dm else ""
-        ym = re.search(r'datePublished[^>]*content="(\d{4})', h or "")
+        ym = re.search(r'datePublished"\s*:\s*"(\d{4})', h or "")
+        if not ym:
+            ym = re.search(r'datePublished[^>]*content="(\d{4})', h or "")
         year = ym.group(1) if ym else ""
         type_name = " · ".join(tags[:3]) if tags else ""
         actor = " / ".join(acts[:4]) if acts else ""
