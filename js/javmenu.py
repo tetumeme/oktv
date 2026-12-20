@@ -256,7 +256,7 @@ class Spider(BaseSpider):
         if urls:
             eps = []
             for i, u in enumerate(urls):
-                froms.append("线路%d" % (i + 1))
+                froms.append("在线播放%d" % (i + 1))
                 eps.append("播放$" + u)
             groups.append("#".join(eps))
         magnets = self._magnets(h)
@@ -267,7 +267,7 @@ class Spider(BaseSpider):
                 nm = ("磁力%d %s" % (i + 1, nm)) if nm else ("磁力%d" % (i + 1))
                 nm = nm.replace("$", " ").replace("#", " ").strip()
                 meps.append(nm + "$" + ms[1].replace("$", "%24").replace("#", "%23"))
-            froms.append("下载")
+            froms.append("磁力播放")
             groups.append("#".join(meps))
         if froms:
             play_from = "$$$".join(froms)
