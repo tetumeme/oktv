@@ -239,14 +239,27 @@ class Spider(BaseSpider):
         tname = series or (genres[0] if genres else "")
         actor = " / ".join(acts)
 
+        froms = []
+        groups = []
         if urls:
-            froms = []
             eps = []
             for i, u in enumerate(urls):
                 froms.append("线路%d" % (i + 1))
                 eps.append("播放$" + u)
+            groups.append("#".join(eps))
+        magnets = self._magnets(h)
+        if magnets:
+            meps = []
+            for i, ms in enumerate(magnets):
+                nm = ms[0] or ""
+                nm = ("磁力%d %s" % (i + 1, nm)) if nm else ("磁力%d" % (i + 1))
+                nm = nm.replace("$", " ").replace("#", " ").strip()
+                meps.append(nm + "$" + ms[1].replace("$", "%24").replace("#", "%23"))
+            froms.append("下载")
+            groups.append("#".join(meps))
+        if froms:
             play_from = "$$$".join(froms)
-            play_url = "$$$".join(eps)
+            play_url = "$$$".join(groups)
         else:
             play_from = "JAVMenu"
             play_url = ""
@@ -265,6 +278,30 @@ class Spider(BaseSpider):
             "vod_play_from": play_from,
             "vod_play_url": play_url,
         }]}
+
+    def _magnets(self, h):
+        out = []
+        seen = set()
+        s = str(h or "")
+        i = s.find('id="content1"')
+        if i >= 0:
+            s = s[i:i + 12000]
+        for m in re.finditer(r"<tr[^>]*>([\s\S]{0,1500}?)</tr>", s):
+            row = m.group(1)
+            hm = re.search(r'href="(magnet:[^"]+)"', row)
+            if not hm:
+                continue
+            u = html_lib.unescape(hm.group(1)).strip()
+            if not u.startswith("magnet:") or u in seen:
+                continue
+            seen.add(u)
+            badges = []
+            for b in re.findall(r"badge[^>]*>([^<]{1,20})</span>", row):
+                bv = self._clean(b)
+                if bv and bv not in badges:
+                    badges.append(bv)
+            out.append((" · ".join(badges), u))
+        return out
 
     def playerContent(self, flag, id, vipFlags=None):
         u = str(id or "")
