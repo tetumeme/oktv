@@ -254,11 +254,8 @@ class Spider(BaseSpider):
         froms = []
         groups = []
         if urls:
-            eps = []
-            for i, u in enumerate(urls):
-                froms.append("在线播放%d" % (i + 1))
-                eps.append("播放$" + u)
-            groups.append("#".join(eps))
+            froms.append("在线播放")
+            groups.append("播放$" + urls[0])
         magnets = self._magnets(h)
         if magnets:
             meps = []
