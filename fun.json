@@ -1,19 +1,6 @@
 {
   "sites": [
     {
-      "key": "avdbapi",
-      "name": "AVDBAPI[py] v6",
-      "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/avdbapi.py?v=6",
-      "ext": "",
-      "searchable": 1,
-      "quickSearch": 1,
-      "style": {
-        "type": "rect",
-        "ratio": 1.78
-      }
-    },
-    {
       "key": "javmenu",
       "name": "JAVMenu[py] v6",
       "type": 3,
