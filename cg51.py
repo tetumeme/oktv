@@ -459,8 +459,17 @@ class Spider(BaseSpider):
             raw = html_lib.unescape(b.group(1)) if b else ""
             if raw and not first_raw:
                 first_raw = raw
+            year = ""
+            ym = re.search(r'datePublished[^>]*?(?:datetime|content)="(\d{4})', seg)
+            if ym:
+                year = ym.group(1)
+            cat = ""
+            tg = re.findall(r'post-card-tag[^>]*>([^<]{1,20})<', seg)
+            if tg:
+                cat = " · ".join(self._txt(x) for x in tg[:2])
             out.append({"vod_id": vid, "vod_name": name,
-                        "vod_pic": self._pic(raw), "vod_remarks": ""})
+                        "vod_pic": self._pic(raw), "vod_remarks": "",
+                        "type_name": cat, "vod_year": year})
         return out
 
     # ---------- 入口 ----------
@@ -522,6 +531,19 @@ class Spider(BaseSpider):
         if m:
             desc = html_lib.unescape(m.group(1))
 
+        year = ""
+        ym = re.search(r'datePublished[^>]*?(?:datetime|content)="(\d{4})', h)
+        if ym:
+            year = ym.group(1)
+        cats = []
+        pm = re.search(r'post-meta([\s\S]{0,700})', h)
+        if pm:
+            for cm in re.finditer(r'/category/[^"]*"[^>]*>([^<]+)</a>', pm.group(1)):
+                cv = self._txt(cm.group(1))
+                if cv and cv not in cats:
+                    cats.append(cv)
+        type_name = " · ".join(cats[:2])
+
         urls = []
         urls_ok = 0
         cfgs = self._cfgs(h)
@@ -546,6 +568,8 @@ class Spider(BaseSpider):
             "vod_id": vid,
             "vod_name": name or vid,
             "vod_pic": pic,
+            "type_name": type_name,
+            "vod_year": year,
             "vod_content": desc,
             "vod_play_from": "51吃瓜",
             "vod_play_url": play,

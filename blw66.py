@@ -553,8 +553,19 @@ class Spider(BaseSpider):
                     break
             if raw and not first_raw:
                 first_raw = raw
+            year = ""
+            ym = re.search(r'datePublished[^>]*?(?:datetime|content)="(\d{4})', seg)
+            if ym:
+                year = ym.group(1)
+            cat = ""
+            im = re.search(r'post-card-info[^>]*>([\s\S]{0,700}?)</div>', seg)
+            if im:
+                cm2 = re.findall(r'<span(?![^>]*itemprop)[^>]*>\s*([^<]{1,40}?)\s*</span>', im.group(1))
+                if cm2:
+                    cat = self._txt(cm2[-1])
             out.append({"vod_id": vid, "vod_name": name,
-                        "vod_pic": self._pic(raw), "vod_remarks": ""})
+                        "vod_pic": self._pic(raw), "vod_remarks": "",
+                        "type_name": cat, "vod_year": year})
         if out:
             try:
                 out[0]["vod_remarks"] = self._probe(first_raw)
@@ -782,10 +793,24 @@ class Spider(BaseSpider):
                 nm = "视频%d" % (ix + 1)
             eps.append("%s$blw%s_%d" % (nm, vid, ix))
         play = "#".join(eps)
+        year = ""
+        ym = re.search(r'datePublished[^>]*?(?:datetime|content)="(\d{4})', h)
+        if ym:
+            year = ym.group(1)
+        cats = []
+        pm = re.search(r'post-meta([\s\S]{0,800})', h)
+        if pm:
+            for cm3 in re.finditer(r'/category/[^"]*"[^>]*>([^<]+)</a>', pm.group(1)):
+                cv = self._txt(cm3.group(1))
+                if cv and cv not in cats:
+                    cats.append(cv)
+        type_name = " · ".join(cats[:3])
         return {'list': [{
             'vod_id': vid,
             'vod_name': name or vid,
             'vod_pic': self._dpic(h),
+            'type_name': type_name,
+            'vod_year': year,
             'vod_content': desc,
             'vod_play_from': '911爆料',
             'vod_play_url': play,

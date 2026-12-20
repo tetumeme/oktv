@@ -55,77 +55,93 @@
       "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/xhamster.py?v=3",
       "ext": "",
       "searchable": 1,
-      "quickSearch": 1
+      "quickSearch": 1,
+      "style": {
+        "type": "rect",
+        "ratio": 1.78
+      }
     },
     {
       "key": "blw66",
-      "name": "911爆料[py] v5",
+      "name": "911爆料[py] v6",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/blw66.py?v=5",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/blw66.py?v=6",
       "ext": "",
       "searchable": 1,
-      "quickSearch": 1
+      "quickSearch": 1,
+      "style": {
+        "type": "rect",
+        "ratio": 1.78
+      }
     },
     {
       "key": "sexkbj",
-      "name": "SexKBJ[py] v4",
+      "name": "SexKBJ[py] v5",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/sexkbj.py?v=4",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/sexkbj.py?v=5",
       "ext": "",
       "searchable": 1,
-      "quickSearch": 1
+      "quickSearch": 1,
+      "style": {
+        "type": "rect",
+        "ratio": 1.78
+      }
     },
     {
       "key": "cg51v5",
-      "name": "51吃瓜[py] v12",
+      "name": "51吃瓜[py] v13",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/cg51.py?v=12",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/cg51.py?v=13",
       "ext": "",
       "searchable": 1,
-      "quickSearch": 1
+      "quickSearch": 1,
+      "style": {
+        "type": "rect",
+        "ratio": 1.78
+      }
     },
     {
       "key": "精品资源站",
-      "name": "精品 | 采集",
+      "name": "精品 | 采集 v6",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=5",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=6",
       "ext": "https://www.jingpinx.com/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1
     },
     {
       "key": "py_porn",
-      "name": "肉视频[py]",
+      "name": "肉视频[py] v7",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/porn.py?v=6",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/porn.py?v=7",
       "ext": ""
     },
     {
       "key": "py_huangguo2",
-      "name": "黄果剧场[py][需大陆IP] v1",
+      "name": "黄果剧场[py][需大陆IP] v2",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/huangguo.py?v=1",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/huangguo.py?v=2",
       "ext": ""
     },
     {
       "key": "py_rolizxwnoble",
-      "name": "AI绅士短剧[py]",
+      "name": "AI绅士短剧[py] v2",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/luolun.py",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/luolun.py?v=2",
       "ext": ""
     },
     {
       "key": "py_Youavhub",
-      "name": "Youavhub[py]",
+      "name": "Youavhub[py] v4",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/youav.py?v=3",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/youav.py?v=4",
       "ext": ""
     },
     {
       "key": "py_51短剧",
-      "name": "51短剧[py] v10",
+      "name": "51短剧[py] v11",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/duanju51.py?v=10",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/duanju51.py?v=11",
       "ext": ""
     },
     {
@@ -140,7 +156,7 @@
       "timeout": 60,
       "style": {
         "type": "rect",
-        "ratio": 1.48
+        "ratio": 1.78
       },
       "api": "csp_GM",
       "ext": {
@@ -191,7 +207,7 @@
       "quickSearch": 1,
       "style": {
         "type": "rect",
-        "ratio": 1.48
+        "ratio": 1.78
       }
     },
     {
@@ -206,7 +222,7 @@
       "timeout": 60,
       "style": {
         "type": "rect",
-        "ratio": 1.49
+        "ratio": 1.78
       },
       "api": "csp_GM",
       "ext": {
@@ -248,9 +264,9 @@
     },
     {
       "key": "大奶子",
-      "name": "大奶子 | 采集",
+      "name": "大奶子 | 采集 v6",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=5",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=6",
       "searchable": 1,
       "style": {
         "type": "rect",
@@ -262,9 +278,9 @@
     },
     {
       "key": "沙鱼",
-      "name": "沙鱼 | 采集",
+      "name": "沙鱼 | 采集 v6",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=5",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=6",
       "ext": "https://shayuapi.com/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1
@@ -291,20 +307,24 @@
     },
     {
       "key": "pornhub",
-      "name": "Pornhub[py]",
+      "name": "Pornhub[py] v4",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/pornhub.py?v=3",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/pornhub.py?v=4",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 0,
       "changeable": 0,
-      "ext": "proxy"
+      "ext": "proxy",
+      "style": {
+        "type": "rect",
+        "ratio": 1.78
+      }
     },
     {
       "key": "麻豆视频",
-      "name": "麻豆 | 采集",
+      "name": "麻豆 | 采集 v6",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=5",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=6",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1,
@@ -312,18 +332,18 @@
     },
     {
       "key": "香奶儿资源站",
-      "name": "香奶 | 采集",
+      "name": "香奶 | 采集 v6",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=5",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=6",
       "searchable": 1,
       "quickSearch": 1,
       "ext": "https://www.gdlsp.com/api/xml.php"
     },
     {
       "key": "Hanime",
-      "name": "Hanime[py] v4",
+      "name": "Hanime[py] v5",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/hanime.py?v=4",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/hanime.py?v=5",
       "searchable": 1,
       "recordable": 0,
       "timeout": 60,
@@ -335,7 +355,7 @@
     },
     {
       "key": "18AV",
-      "name": "18AV[js]",
+      "name": "18AV[js] v7",
       "jar": "https://raw.githubusercontent.com/cluntop/tvbox/main/jar/gm.jar",
       "type": 3,
       "quickSearch": 1,
@@ -345,7 +365,7 @@
       "timeout": 60,
       "style": {
         "type": "rect",
-        "ratio": 1.485
+        "ratio": 1.78
       },
       "api": "csp_GM",
       "ext": {
@@ -414,9 +434,9 @@
     },
     {
       "key": "奥斯卡",
-      "name": "奥斯卡 | 采集",
+      "name": "奥斯卡 | 采集 v6",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=5",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=6",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1,
@@ -424,9 +444,9 @@
     },
     {
       "key": "大地",
-      "name": "大地 | 采集",
+      "name": "大地 | 采集 v6",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=5",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=6",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 0,
@@ -434,9 +454,9 @@
     },
     {
       "key": "番号",
-      "name": "番号 | 采集",
+      "name": "番号 | 采集 v6",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=5",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=6",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 0,
@@ -444,9 +464,9 @@
     },
     {
       "key": "鲨鱼",
-      "name": "鲨鱼 | 采集",
+      "name": "鲨鱼 | 采集 v6",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=5",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=6",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1,
@@ -454,18 +474,18 @@
     },
     {
       "key": "小湿妹",
-      "name": "湿妹 | 采集",
+      "name": "湿妹 | 采集 v6",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=5",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=6",
       "searchable": 1,
       "quickSearch": 1,
       "ext": "http://www.afasu.com/api/xml.php"
     },
     {
       "key": "辣椒",
-      "name": "辣椒 | 采集",
+      "name": "辣椒 | 采集 v6",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=5",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=6",
       "playUrl": "",
       "searchable": 1,
       "quickSearch": 1,
@@ -474,18 +494,18 @@
     },
     {
       "key": "黄AV资源站",
-      "name": "黄AV | 采集",
+      "name": "黄AV | 采集 v6",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=5",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=6",
       "searchable": 1,
       "quickSearch": 1,
       "ext": "https://www.pgxdy.com/api/xml.php"
     },
     {
       "key": "奶香香",
-      "name": "奶香 | 采集",
+      "name": "奶香 | 采集 v6",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=5",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=6",
       "quickSearch": 1,
       "searchable": 1,
       "changeable": 1,
@@ -493,9 +513,9 @@
     },
     {
       "key": "155资源站",
-      "name": "155 | 采集",
+      "name": "155 | 采集 v6",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=5",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=6",
       "quickSearch": 1,
       "searchable": 1,
       "changeable": 1,
@@ -503,9 +523,9 @@
     },
     {
       "key": "鸡坤",
-      "name": "鸡坤 | 采集",
+      "name": "鸡坤 | 采集 v6",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=5",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=6",
       "quickSearch": 1,
       "searchable": 1,
       "changeable": 1,
@@ -513,9 +533,9 @@
     },
     {
       "key": "乐播",
-      "name": "乐播 | 采集",
+      "name": "乐播 | 采集 v6",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=5",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=6",
       "quickSearch": 1,
       "searchable": 1,
       "changeable": 1,
@@ -523,9 +543,9 @@
     },
     {
       "key": "玉兔",
-      "name": "玉兔 | 采集",
+      "name": "玉兔 | 采集 v6",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=5",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=6",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1,
@@ -533,9 +553,9 @@
     },
     {
       "key": "森林专场",
-      "name": "森林 | 采集",
+      "name": "森林 | 采集 v6",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=5",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=6",
       "playUrl": "",
       "searchable": 1,
       "quickSearch": 1,
@@ -544,9 +564,9 @@
     },
     {
       "key": "嘿嘿场",
-      "name": "嘿嘿 | 采集",
+      "name": "嘿嘿 | 采集 v6",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=5",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/caiji.py?v=6",
       "playUrl": "",
       "searchable": 1,
       "quickSearch": 1,
@@ -555,28 +575,28 @@
     },
     {
       "key": "kanliao",
-      "name": "今日看料[py] v10",
+      "name": "今日看料[py] v11",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/kanliao.py?v=10",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/kanliao.py?v=11",
       "ext": "proxy",
       "searchable": 1,
       "quickSearch": 1,
       "style": {
         "type": "rect",
-        "ratio": 1.34
+        "ratio": 1.78
       }
     },
     {
       "key": "manko",
-      "name": "Manko[py] v9",
+      "name": "Manko[py] v11",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/manko.py?v=10",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/manko.py?v=11",
       "ext": "proxy",
       "searchable": 1,
       "quickSearch": 1,
       "style": {
         "type": "rect",
-        "ratio": 1.5
+        "ratio": 1.78
       }
     }
   ],
