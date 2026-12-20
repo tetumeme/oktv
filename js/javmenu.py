@@ -121,8 +121,20 @@ class Spider(BaseSpider):
             ym = re.search(r'<time[^>]*datetime="(\d{4})', p)
             if ym:
                 year = ym.group(1)
+            marks = []
+            bi = p.find('class="video-card__badges')
+            if bi >= 0:
+                be = p.find('</div>', bi)
+                bseg = p[bi:be if be > 0 else bi + 600]
+                for sp in bseg.split('<span')[1:]:
+                    if '>' not in sp or '</span>' not in sp:
+                        continue
+                    bv = self._clean(sp.split('>', 1)[1].split('</span>', 1)[0])
+                    if bv and bv not in marks:
+                        marks.append(bv)
             seen.add(code)
-            out.append({"vod_id": code, "vod_name": name, "vod_pic": img, "vod_year": year})
+            out.append({"vod_id": code, "vod_name": name, "vod_pic": img,
+                        "vod_remarks": " · ".join(marks), "vod_year": year})
         return out
 
     def _pagecount(self, h):
