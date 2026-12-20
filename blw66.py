@@ -783,8 +783,6 @@ class Spider(BaseSpider):
         if not desc:
             desc = self._meta(h, "description")
         medias = self._medias(h)
-        if not medias:
-            return {"list": [], "msg": "无播放地址 len=%d cfg=%d" % (len(h), len(self._cfgs(h)))}
         eps = []
         for ix in range(len(medias)):
             nm = medias[ix][0] or ("视频%d" % (ix + 1))
@@ -792,6 +790,13 @@ class Spider(BaseSpider):
             if not nm:
                 nm = "视频%d" % (ix + 1)
             eps.append("%s$blw%s_%d" % (nm, vid, ix))
+        if not eps:
+            subs = self._sub_links(h)
+            for nm, sid in subs:
+                nm = (nm or sid).replace("$", " ").replace("#", " ").strip() or sid
+                eps.append("%s$blw%s_0" % (nm, sid))
+        if not eps:
+            return {"list": [], "msg": "无播放地址 len=%d cfg=%d" % (len(h), len(self._cfgs(h)))}
         play = "#".join(eps)
         year = ""
         ym = re.search(r'datePublished[^>]*?(?:datetime|content)="(\d{4})', h)
@@ -815,6 +820,47 @@ class Spider(BaseSpider):
             'vod_play_from': '911爆料',
             'vod_play_url': play,
         }]}
+
+    def _sub_links(self, h):
+        out = []
+        seen = set()
+        s = str(h or "")
+        i = s.find("articleBody")
+        if i >= 0:
+            s = s[i:]
+        cuts = []
+        for stop in ('<div class="article-action-row', '<div class="opt-stage', 'class="post-near'):
+            k = s.find(stop)
+            if k > 0:
+                cuts.append(k)
+        if cuts:
+            s = s[:min(cuts)]
+        for m in re.finditer(r'<a\b([^>]*)>([\s\S]{1,400}?)</a>', s):
+            at = m.group(1)
+            hm = re.search(r'href="(?:https?://[^"/]+)?/archives/(\d+)/', at)
+            if not hm:
+                continue
+            txt = self._txt(m.group(2))
+            if not txt:
+                continue
+            if not any(x in txt for x in ("查看", "观看", "详情", "点我")) and "btn" not in at:
+                continue
+            sid = hm.group(1)
+            if sid in seen:
+                continue
+            seen.add(sid)
+            nm = txt
+            if "点我查看详情帖" in nm:
+                nm = nm.split("点我查看详情帖", 1)[1].strip()
+            else:
+                nm = re.sub(r"\s*点击观看\s*$", "", nm)
+                nm = re.sub(r"\s*点击查看详情\s*→?\s*$", "", nm)
+                nm = re.sub(r"\s*查看详情\s*→?\s*$", "", nm)
+            nm = re.sub(r"^[👉➡→\s]+", "", nm).strip()
+            if not nm:
+                nm = sid
+            out.append((nm, sid))
+        return out
 
     def playerContent(self, flag, id, vipFlags=None):
         u = str(id or "")
