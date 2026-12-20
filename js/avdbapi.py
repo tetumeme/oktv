@@ -333,27 +333,48 @@ class Spider(BaseSpider):
             op = _ur.build_opener(*hs)
         except Exception:
             op = None
-        acc = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8"
+        acc = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"
+        ch = {
+            "sec-ch-ua": chr(34) + "Not)A;Brand" + chr(34) + ";v=" + chr(34) + "8" + chr(34) + ", " + chr(34) + "Chromium" + chr(34) + ";v=" + chr(34) + "138" + chr(34) + ", " + chr(34) + "Android WebView" + chr(34) + ";v=" + chr(34) + "138" + chr(34),
+            "sec-ch-ua-mobile": "?1",
+            "sec-ch-ua-platform": chr(34) + "Android" + chr(34),
+            "Upgrade-Insecure-Requests": "1",
+        }
+        base = {"User-Agent": UA_ANDROID, "Accept": acc,
+                "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+                "Referer": "https://avdbapi.com/"}
         variants = [
-            {"User-Agent": UA_ANDROID, "Accept": acc,
-             "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
-             "Referer": "https://avdbapi.com/",
-             "Sec-Fetch-Dest": "iframe", "Sec-Fetch-Mode": "navigate",
-             "Sec-Fetch-Site": "cross-site"},
-            {"User-Agent": UA_ANDROID, "Accept": acc,
-             "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
-             "Referer": "https://avdbapi.com/"},
+            dict(base, **ch, **{"Sec-Fetch-Dest": "iframe", "Sec-Fetch-Mode": "navigate",
+                                "Sec-Fetch-Site": "cross-site"}),
+            dict(base, **ch),
+            dict(base),
         ]
         page = ""
         final = u
+        diag = ""
         for hd in variants:
-            final, page = self._fetch(u, hd, op)
-            if page and "helvid.com" in page and "/login" not in final:
+            f2, p2 = self._fetch(u, hd, op)
+            if p2 and "helvid.com" in p2 and "/login" not in f2:
+                final, page = f2, p2
                 break
-            page = ""
+            d2 = "%s len=%d %s" % (str(f2)[-36:], len(p2 or ""),
+                                   re.sub(r"\s+", " ", (p2 or ""))[:70])
+            jm = re.search(r"https?://[A-Za-z0-9._-]+playfree\.(?:cyou|sbs)\S+", p2 or "")
+            if jm:
+                j2 = html_lib.unescape(jm.group(0))
+                j2 = j2.replace(chr(92) + "/", "/")
+                j2 = j2.strip(chr(34) + chr(39) + chr(92) + ",;")
+                f3, p3 = self._fetch(j2, {"User-Agent": UA_ANDROID, "Accept": acc,
+                                          "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+                                          "Referer": "https://playrandom.click/"}, op)
+                if p3 and "helvid.com" in p3:
+                    final, page = f3, p3
+                    break
+                d2 += " next=%s len=%d" % (str(f3)[-30:], len(p3 or ""))
+            diag = d2
         if not page:
             return {"parse": 1, "jx": 0, "playUrl": "", "url": u,
-                    "header": hd0, "msg": "embed 页未返回播放数据"}
+                    "header": hd0, "msg": "embed 页未返回播放数据 【" + diag + "】"}
         urls = []
         for mm in re.finditer(r"https?://helvid\.com/[A-Za-z0-9/_\-]+(?:\?[^\"'<>\s]+)?", page):
             x1 = html_lib.unescape(mm.group(0)).strip()
