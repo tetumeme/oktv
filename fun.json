@@ -2,9 +2,9 @@
   "sites": [
     {
       "key": "javmenu",
-      "name": "JAVMenu[py] v1",
+      "name": "JAVMenu[py] v2",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/javmenu.py?v=1",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/javmenu.py?v=2",
       "ext": "",
       "searchable": 1,
       "quickSearch": 1,
