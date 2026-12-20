@@ -101,7 +101,7 @@ class Spider(BaseSpider):
             code = m.group(1)
             if code in seen:
                 continue
-            tm = re.search(r'class="card-title[^"]*"[^>]*>([\s\S]{1,80}?)</h5>', p)
+            tm = re.search(r'class="card-title[^"]*"[^>]*>([\s\S]{1,400}?)</h5>', p)
             cname = self._clean(tm.group(1)) if tm else ""
             if not cname:
                 continue
@@ -181,7 +181,7 @@ class Spider(BaseSpider):
         hz = re.sub(r"\s+", " ", h)
 
         title = ""
-        m = re.search(r"<h1[^>]*>([\s\S]{0,400}?)</h1>", hz)
+        m = re.search(r"<h1[^>]*>([\s\S]{0,800}?)</h1>", hz)
         if m:
             title = self._clean(m.group(1))
         title = re.sub(r"\s*(免费AV在线看|免费在线观看|在线看)\s*$", "", title).strip()
