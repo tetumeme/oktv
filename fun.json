@@ -63,9 +63,9 @@
     },
     {
       "key": "blw66",
-      "name": "911爆料[py] v6",
+      "name": "911爆料[py] v7",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/blw66.py?v=6",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/blw66.py?v=7",
       "ext": "",
       "searchable": 1,
       "quickSearch": 1,
