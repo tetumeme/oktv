@@ -309,6 +309,15 @@ class Spider(BaseSpider):
             return final, raw.decode("utf-8", "ignore")
         return cur, ""
 
+    def _ua(self):
+        try:
+            v = str(self.net.getUserAgent() or "").strip()
+            if v:
+                return v
+        except Exception:
+            pass
+        return UA_ANDROID
+
     def _hd(self, r, name):
         hd = r.get("headers") if isinstance(r, dict) else None
         if isinstance(hd, dict):
@@ -366,7 +375,8 @@ class Spider(BaseSpider):
         if "$" in u:
             u = u.split("$")[-1]
         u = u.strip()
-        hd0 = {"User-Agent": UA_ANDROID, "Referer": "https://avdbapi.com/"}
+        ua = self._ua()
+        hd0 = {"User-Agent": ua, "Referer": "https://avdbapi.com/"}
         if not u.startswith("http"):
             return {"parse": 1, "jx": 0, "playUrl": "", "url": u, "header": hd0}
         op = None
@@ -390,7 +400,7 @@ class Spider(BaseSpider):
               "sec-ch-ua-mobile": "?1",
               "sec-ch-ua-platform": chr(39) + chr(34) + "Android" + chr(34) + chr(39),
               "Upgrade-Insecure-Requests": "1"}
-        base = {"User-Agent": UA_ANDROID, "Accept": acc,
+        base = {"User-Agent": ua, "Accept": acc,
                 "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
                 "Referer": "https://avdbapi.com/"}
         attempts = [
@@ -403,6 +413,7 @@ class Spider(BaseSpider):
         page = ""
         final = u
         diag = ""
+        saw_cf = False
         for hd in attempts:
             f2 = u
             p2 = ""
@@ -412,6 +423,8 @@ class Spider(BaseSpider):
                 f2b, p2b = self._fetch(u, hd, op)
                 if p2b:
                     f2, p2 = f2b, p2b
+            if p2 and ("Just a moment" in p2 or "cf-chl" in p2 or "challenge-platform" in p2 or "__cf_chl" in p2):
+                saw_cf = True
             if p2 and "helvid.com" in p2 and "/login" not in f2:
                 final, page = f2, p2
                 break
@@ -425,7 +438,7 @@ class Spider(BaseSpider):
                 j2 = html_lib.unescape(jm.group(0))
                 j2 = j2.replace(chr(92) + "/", "/")
                 j2 = j2.strip(chr(34) + chr(39) + chr(92) + ",;")
-                hd3 = {"User-Agent": UA_ANDROID, "Accept": acc,
+                hd3 = {"User-Agent": ua, "Accept": acc,
                        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
                        "Referer": "https://playrandom.click/"}
                 f3, p3 = self._net_follow(j2, hd3) if has_net else (j2, "")
@@ -437,6 +450,12 @@ class Spider(BaseSpider):
                 d2 += " next=%s len=%d" % (str(f3)[-30:], len(p3 or ""))
             diag = d2
         if not page:
+            if saw_cf:
+                slug = u.rstrip("/").split("/")[-1].split("?")[0]
+                det = "https://avdbapi.com/detail/%s/" % slug
+                return {"parse": 1, "jx": 0, "playUrl": "", "url": det,
+                        "header": {"User-Agent": ua},
+                        "msg": "站点人机验证：已用内置浏览器打开详情页，点播放按钮通过验证"}
             return {"parse": 1, "jx": 0, "playUrl": "", "url": u,
                     "header": hd0, "msg": "embed 页未返回播放数据 【" + diag + "】"}
         urls = []
@@ -452,7 +471,7 @@ class Spider(BaseSpider):
         sp = _usp(final)
         ref_origin = sp.scheme + "://" + sp.netloc + "/"
         return {"parse": 0, "jx": 0, "playUrl": "", "url": pick[0],
-                "header": {"User-Agent": UA_ANDROID, "Referer": ref_origin}}
+                "header": {"User-Agent": ua, "Referer": ref_origin}}
 
     def isVideoFormat(self, url):
         u = str(url or "").lower()
