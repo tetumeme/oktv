@@ -1,0 +1,278 @@
+# -*- coding: utf-8 -*-
+# AVDBAPI（avdbapi.com）自建源 v1
+# API: https://avdbapi.com/api.php/provide/vod?ac=detail&pg=N&t=TID&wd=KW
+# 分类 8 类（Censored/Uncensored/Uncensored Leaked/Amateur/Chinese AV/Hentai/English subtitle/Avdbapi SUB Team）
+# 字段：name/movie_code/poster_url/year/quality/time/actor/director/country/description/type_name
+# 播放：episodes.server_data 里的 link_embed（playrandom.click/play/index/{slug}）
+
+import json
+import re
+import ssl
+from urllib.parse import quote
+from urllib.request import Request, urlopen
+
+API = "https://avdbapi.com/api.php/provide/vod"
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36")
+
+DEF_CATS = [
+    {"type_id": "1", "type_name": "Censored"},
+    {"type_id": "2", "type_name": "Uncensored"},
+    {"type_id": "3", "type_name": "Uncensored Leaked"},
+    {"type_id": "4", "type_name": "Amateur"},
+    {"type_id": "5", "type_name": "Chinese AV"},
+    {"type_id": "6", "type_name": "Hentai"},
+    {"type_id": "7", "type_name": "English subtitle"},
+    {"type_id": "8", "type_name": "Avdbapi SUB Team"},
+]
+
+try:
+    from base.spider import Spider as BaseSpider
+except Exception:
+    class BaseSpider(object):
+        def __init__(self):
+            pass
+
+
+class Spider(BaseSpider):
+    def __init__(self):
+        try:
+            BaseSpider.__init__(self)
+        except Exception:
+            pass
+        self._ctx = None
+        self._cats = None
+
+    def getName(self):
+        return "AVDBAPI"
+
+    def init(self, extend=""):
+        self._ctx = None
+
+    def _ssl_ctx(self):
+        if self._ctx is None:
+            try:
+                c = ssl.create_default_context()
+                c.check_hostname = False
+                c.verify_mode = ssl.CERT_NONE
+                self._ctx = c
+            except Exception:
+                self._ctx = None
+        return self._ctx
+
+    def _get(self, url, timeout=25):
+        hd = {"User-Agent": UA, "Accept": "application/json,text/plain,*/*",
+              "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+              "Referer": "https://avdbapi.com/"}
+        try:
+            req = Request(url, headers=hd)
+            ctx = self._ssl_ctx()
+            resp = urlopen(req, timeout=timeout, context=ctx) if ctx else urlopen(req, timeout=timeout)
+            body = resp.read()
+            try:
+                resp.close()
+            except Exception:
+                pass
+            return body.decode("utf-8", "ignore")
+        except Exception:
+            return ""
+
+    def _api(self, query):
+        t = self._get(API + "?" + query)
+        if not t:
+            return {}
+        try:
+            j = json.loads(t)
+        except Exception:
+            return {}
+        return j if isinstance(j, dict) else {}
+
+    def _classes(self):
+        if self._cats:
+            return self._cats
+        j = self._api("ac=list&pg=1")
+        cats = []
+        for c in (j.get("class") or []):
+            if not isinstance(c, dict):
+                continue
+            tid = str(c.get("type_id") or "").strip()
+            nm = str(c.get("type_name") or tid).strip()
+            if tid:
+                cats.append({"type_id": tid, "type_name": nm})
+        self._cats = cats or DEF_CATS
+        return self._cats
+
+    def _cards(self, j):
+        out = []
+        for it in (j.get("list") or []):
+            if not isinstance(it, dict):
+                continue
+            vid = str(it.get("id") or "").strip()
+            if not vid:
+                continue
+            name = str(it.get("name") or "").strip()
+            code = str(it.get("movie_code") or "").strip()
+            if code and code not in name:
+                name = (code + " " + name).strip()
+            pic = str(it.get("poster_url") or it.get("thumb_url") or "").strip()
+            marks = []
+            for x in (str(it.get("time") or "").strip(),
+                      str(it.get("quality") or "").strip(),
+                      str(it.get("type_name") or "").strip()):
+                if x and x not in marks:
+                    marks.append(x)
+            out.append({
+                "vod_id": vid,
+                "vod_name": name or vid,
+                "vod_pic": pic,
+                "vod_remarks": " · ".join(marks),
+                "type_name": str(it.get("type_name") or "").strip(),
+                "vod_year": str(it.get("year") or "").strip(),
+            })
+        return out
+
+    @staticmethod
+    def _page(j, p):
+        try:
+            pg = int(j.get("page") or p)
+        except Exception:
+            pg = p
+        try:
+            pc = int(j.get("pagecount") or 0)
+        except Exception:
+            pc = 0
+        if pc < 1:
+            pc = 1
+        try:
+            total = int(j.get("total") or 0)
+        except Exception:
+            total = 0
+        return pg, pc, total
+
+    def homeContent(self, filter=None):
+        cats = self._classes()
+        j = self._api("ac=detail&pg=1")
+        return {"class": cats, "filters": {}, "list": self._cards(j)}
+
+    def homeVideoContent(self):
+        return {"list": self._cards(self._api("ac=detail&pg=1"))}
+
+    def categoryContent(self, tid, pg=1, filter=None, extend=None):
+        t = str(tid or "").strip()
+        try:
+            p = int(pg)
+        except Exception:
+            p = 1
+        q = "ac=detail&pg=%d" % p
+        if t:
+            q += "&t=" + quote(t)
+        j = self._api(q)
+        lst = self._cards(j)
+        pg2, pc, total = self._page(j, p)
+        return {"list": lst, "page": pg2, "pagecount": pc,
+                "limit": len(lst), "total": total}
+
+    def searchContent(self, key, quick=False, pg="1"):
+        kw = str(key or "").strip()
+        if not kw:
+            return {"list": []}
+        try:
+            p = int(pg)
+        except Exception:
+            p = 1
+        q = "ac=detail&wd=" + quote(kw)
+        if p > 1:
+            q += "&pg=%d" % p
+        j = self._api(q)
+        lst = self._cards(j)
+        pg2, pc, total = self._page(j, p)
+        return {"list": lst, "page": pg2, "pagecount": pc,
+                "limit": len(lst), "total": total}
+
+    @staticmethod
+    def _join(v):
+        if isinstance(v, list):
+            return " / ".join([str(x).strip() for x in v if str(x).strip()])
+        return str(v or "").strip()
+
+    def detailContent(self, ids):
+        vid = str(ids[0]) if ids else ""
+        if not vid:
+            return {"list": []}
+        j = self._api("ac=detail&ids=" + quote(vid))
+        arr = j.get("list") or []
+        if not arr or not isinstance(arr[0], dict):
+            return {"list": [], "msg": "无数据：" + vid}
+        it = arr[0]
+
+        name = str(it.get("name") or "").strip()
+        code = str(it.get("movie_code") or "").strip()
+        if code and code not in name:
+            name = (code + " " + name).strip()
+        pic = str(it.get("poster_url") or it.get("thumb_url") or "").strip()
+        year = str(it.get("year") or "").strip()
+        quality = str(it.get("quality") or "").strip()
+        dur = str(it.get("time") or "").strip()
+        tname = str(it.get("type_name") or "").strip()
+        actor = self._join(it.get("actor"))
+        director = self._join(it.get("director"))
+        area = self._join(it.get("country"))
+        content = str(it.get("description") or "").strip()
+
+        marks = []
+        for x in (dur, quality, tname):
+            if x and x not in marks:
+                marks.append(x)
+        remark = " · ".join(marks)
+
+        eps_obj = it.get("episodes") if isinstance(it.get("episodes"), dict) else {}
+        from_name = str(eps_obj.get("server_name") or "在线播放").strip() or "在线播放"
+        from_name = re.sub(r"\s+", " ", from_name.replace("$", " ").replace("#", " ")).strip() or "在线播放"
+        sd = eps_obj.get("server_data")
+        eps = []
+        if isinstance(sd, dict):
+            items = list(sd.items())
+        elif isinstance(sd, list):
+            items = []
+            for x2 in sd:
+                if isinstance(x2, dict):
+                    items.append((str(x2.get("name") or x2.get("episode") or ""), x2))
+        else:
+            items = []
+        for k, v in items:
+            if not isinstance(v, dict):
+                continue
+            u = str(v.get("link_embed") or "").strip()
+            if not u.startswith("http"):
+                continue
+            nm = str(k or "").strip().replace("$", " ").replace("#", " ") or "正片"
+            eps.append(nm + "$" + u.replace("$", "%24").replace("#", "%23"))
+        play_url = "#".join(eps)
+
+        return {"list": [{
+            "vod_id": vid,
+            "vod_name": name or vid,
+            "vod_pic": pic,
+            "vod_remarks": remark,
+            "type_name": tname,
+            "vod_year": year,
+            "vod_area": area,
+            "vod_actor": actor,
+            "vod_director": director,
+            "vod_content": content,
+            "vod_play_from": from_name,
+            "vod_play_url": play_url,
+        }]}
+
+    def playerContent(self, flag, id, vipFlags=None):
+        u = str(id or "")
+        if "$" in u:
+            u = u.split("$")[-1]
+        header = {"User-Agent": UA, "Referer": "https://avdbapi.com/"}
+        if u.startswith("http"):
+            return {"parse": 1, "jx": 0, "playUrl": "", "url": u, "header": header}
+        return {"parse": 1, "jx": 0, "playUrl": "", "url": u, "header": header}
+
+    def isVideoFormat(self, url):
+        u = str(url or "").lower()
+        return ".m3u8" in u or ".mp4" in u
