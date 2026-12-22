@@ -279,14 +279,24 @@ class Spider(BaseSpider):
 
     def _list(self, tid, pg):
         page = int(pg) if str(pg).isdigit() else 1
+        if page < 1:
+            page = 1
         path = "/aidj/%s/" % quote(str(tid))
         if page > 1:
             path += "page/%d/" % page
         self._boot()
         html = self._html(path)
         cards = self._cards(html or "")
-        return {"list": cards, "page": page, "pagecount": 1,
+        return {"list": cards, "page": page, "pagecount": self._pagecount(html or "", page),
                 "limit": len(cards), "total": len(cards)}
+
+    @staticmethod
+    def _pagecount(html, page):
+        # 分页块里有 /page/N/ 链接（尾页是最大页码）；找不到时说明只有当前一页
+        nums = [int(x) for x in re.findall(r'/page/(\d+)/', html or "")]
+        if nums:
+            return max(nums)
+        return page
 
     def _cards(self, html):
         out = []
