@@ -456,6 +456,30 @@ class Spider(BaseSpider):
         if header_info:
             content = "Archivebate 归档录像 · " + header_info
 
+        # 选集 = 该演员主页第一页的全部视频（当前视频置顶）
+        eps = []
+        seen = set()
+        cur_dur = ""
+        others = []
+        if model:
+            vh = self._livewire(self.host + "/profile/" + quote(model), "profile.model-videos", "load_profile_videos")
+            others = self._archive_cards(vh)
+        for c in others:
+            if c["vod_id"] == "watch:" + wid and not cur_dur:
+                cur_dur = c.get("vod_remarks") or ""
+        eps.append(("▶ " + (cur_dur or "当前")) + "$watch:" + wid)
+        seen.add(wid)
+        i = 0
+        for c in others:
+            oid = c["vod_id"].split(":", 1)[-1]
+            if oid in seen:
+                continue
+            seen.add(oid)
+            i += 1
+            nm = (c.get("vod_remarks") or ("视频%d" % i))
+            eps.append(("%d. %s" % (i, nm)) + "$" + c["vod_id"])
+        play_url = "#".join(eps)
+
         return {"list": [{
             "vod_id": "watch:" + wid,
             "vod_name": name,
@@ -467,7 +491,7 @@ class Spider(BaseSpider):
             "vod_director": platform,
             "vod_content": content,
             "vod_play_from": "在线播放",
-            "vod_play_url": "正片$watch:" + wid,
+            "vod_play_url": play_url,
         }]}
 
     def _detail_community(self, vid):
@@ -489,6 +513,10 @@ class Spider(BaseSpider):
             date = m.group(1).strip()
             platform = self._clean(m.group(2))
             uploader = self._clean(m.group(3))
+        uploader_id = ""
+        m = re.search(r"/community/uploaders/(\d+)", h)
+        if m:
+            uploader_id = m.group(1)
 
         year = ""
         if date:
@@ -509,6 +537,24 @@ class Spider(BaseSpider):
         remark = " · ".join([x for x in (date, platform) if x])
         content = "Archivebate 社区投稿 · " + " · ".join([x for x in (platform, date, uploader) if x])
 
+        # 选集 = 同一上传者的社区视频（当前置顶）
+        others = []
+        if uploader_id:
+            up_h = self._raw(self.host + "/community/uploaders/" + uploader_id, referer=self.host + "/")
+            others = self._community_cards(up_h)
+        eps = ["▶ 当前$u:" + vid]
+        seen = set([vid])
+        i = 0
+        for c in others:
+            oid = c["vod_id"].split(":", 1)[-1]
+            if oid in seen:
+                continue
+            seen.add(oid)
+            i += 1
+            nm = c.get("vod_remarks") or ("视频%d" % i)
+            eps.append((("%d. %s" % (i, nm)) + "$" + c["vod_id"]))
+        play_url = "#".join(eps)
+
         return {"list": [{
             "vod_id": "u:" + vid,
             "vod_name": title or ("社区视频 " + vid),
@@ -519,7 +565,7 @@ class Spider(BaseSpider):
             "vod_actor": uploader,
             "vod_content": content,
             "vod_play_from": "在线播放",
-            "vod_play_url": "正片$u:" + vid,
+            "vod_play_url": play_url,
         }]}
 
     def _detail_profile(self, username):
