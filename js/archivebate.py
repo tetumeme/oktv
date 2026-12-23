@@ -387,6 +387,31 @@ class Spider(BaseSpider):
 
     # ---------- 详情 ----------
 
+    def _model_cards(self, user, limit=80):
+        """演员主页视频列表，最多取 limit 条（每页 40，翻到第 2 页）"""
+        cards = []
+        seen = set()
+        for pno in (1, 2):
+            url = self.host + "/profile/" + quote(user)
+            if pno > 1:
+                url += "?page=%d" % pno
+            vh = self._livewire(url, "profile.model-videos", "load_profile_videos")
+            cs = self._archive_cards(vh)
+            if not cs:
+                break
+            added = 0
+            for c in cs:
+                if c["vod_id"] in seen:
+                    continue
+                seen.add(c["vod_id"])
+                cards.append(c)
+                added += 1
+                if len(cards) >= limit:
+                    return cards
+            if len(cs) < 40 or added == 0:
+                break
+        return cards
+
     def detailContent(self, ids):
         vid = ""
         try:
@@ -462,8 +487,7 @@ class Spider(BaseSpider):
         cur_dur = ""
         others = []
         if model:
-            vh = self._livewire(self.host + "/profile/" + quote(model), "profile.model-videos", "load_profile_videos")
-            others = self._archive_cards(vh)
+            others = self._model_cards(model)
         for c in others:
             if c["vod_id"] == "watch:" + wid and not cur_dur:
                 cur_dur = c.get("vod_remarks") or ""
@@ -540,8 +564,22 @@ class Spider(BaseSpider):
         # 选集 = 同一上传者的社区视频（当前置顶）
         others = []
         if uploader_id:
-            up_h = self._raw(self.host + "/community/uploaders/" + uploader_id, referer=self.host + "/")
-            others = self._community_cards(up_h)
+            seen_u = set()
+            for pno in (1, 2):
+                up_url = self.host + "/community/uploaders/" + uploader_id
+                if pno > 1:
+                    up_url += "?page=%d" % pno
+                up_h = self._raw(up_url, referer=self.host + "/")
+                cs = self._community_cards(up_h)
+                for c in cs:
+                    if c["vod_id"] in seen_u:
+                        continue
+                    seen_u.add(c["vod_id"])
+                    others.append(c)
+                    if len(others) >= 80:
+                        break
+                if len(others) >= 80 or len(cs) < 40:
+                    break
         eps = ["▶ 当前$u:" + vid]
         seen = set([vid])
         i = 0
@@ -593,8 +631,7 @@ class Spider(BaseSpider):
             if m:
                 gender = self._clean(m.group(1))
 
-        vhtml = self._livewire_post(op, page, t, "profile.model-videos", "load_profile_videos")
-        cards = self._archive_cards(vhtml)
+        cards = self._model_cards(user)
 
         eps = []
         for i, c in enumerate(cards):
