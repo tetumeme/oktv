@@ -186,6 +186,17 @@ class Spider(BaseSpider):
             "style": {"type": "rect", "ratio": 1.0},
         }
 
+    def _name_card(self, s):
+        """「网站名称」tab：纯网站名一行一个，点击进操作列表。"""
+        return {
+            "vod_id": "site:" + s["key"],
+            "vod_name": s["name"],
+            "vod_pic": _favicon(s["home"]),
+            "vod_remarks": "已登录" if self._logged(s) else "未登录",
+            "vod_tag": "folder",
+            "style": {"type": "list"},
+        }
+
     def _op_card(self, s, act, name, desc):
         return {
             "vod_id": s["key"] + ":" + act,
@@ -199,10 +210,14 @@ class Spider(BaseSpider):
     # ---------- 入口 ----------
 
     def homeContent(self, filter=None):
+        # list 留空：避免 App 自动加写死的「推荐」tab，分类名由我们自定
         return {
-            "class": [{"type_id": "all", "type_name": "站点"}],
+            "class": [
+                {"type_id": "all", "type_name": "总表"},
+                {"type_id": "names", "type_name": "网站名称"},
+            ],
             "filters": {},
-            "list": [self._card(s) for s in SITES],
+            "list": [],
         }
 
     def homeVideoContent(self):
@@ -215,6 +230,10 @@ class Spider(BaseSpider):
             if s is None:
                 return {"list": [], "page": 1, "pagecount": 1, "limit": 0, "total": 0}
             lst = [self._op_card(s, a, n, d) for a, n, d in ACTIONS]
+            return {"list": lst, "page": 1, "pagecount": 1,
+                    "limit": len(lst), "total": len(lst)}
+        if t == "names":
+            lst = [self._name_card(s) for s in SITES]
             return {"list": lst, "page": 1, "pagecount": 1,
                     "limit": len(lst), "total": len(lst)}
         return {"list": [self._card(s) for s in SITES],
@@ -257,8 +276,18 @@ class Spider(BaseSpider):
         if act in ("login", "relogin"):
             if act == "relogin":
                 self._clear(s)
-            # 记录登录动作时的 login_cookie 基准值（匿名 session），登录成功后 regenerate 会变化
             key = s.get("login_cookie")
+            # 预热：先访问一次登录页，让匿名 session 稳定下发，
+            # 避免 web 弹窗打开时「空 cookie → 下发匿名 session」被误判为登录成功而秒关
+            try:
+                self.net.req(s["home"] + "/cn/saved", {
+                    "cookie": True,
+                    "headers": {"User-Agent": UA, "Accept-Language": "zh-CN,zh;q=0.9"},
+                    "timeout": 15000,
+                })
+            except Exception:
+                pass
+            # 记录预热后的 login_cookie 基准值（匿名 session），登录成功后 regenerate 会变化
             if key:
                 cur = self._ck_get(self._cookie(s["home"] + "/"), key)
                 self._local_set(s["key"] + "_before", cur)
