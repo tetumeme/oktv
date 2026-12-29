@@ -83,7 +83,15 @@ class Spider(BaseSpider):
             "Referer": self.host + "/",
         }
         try:
-            req = urllib.request.Request(url, headers=hd)
+            net = getattr(self, "net", None)
+        if net is not None:
+            try:
+                ck = str(net.getCookie(url) or "")
+                if ck:
+                    hd["Cookie"] = ck
+            except Exception:
+                pass
+        req = urllib.request.Request(url, headers=hd)
             ctx = self._ssl_ctx()
             if ctx is not None:
                 resp = urllib.request.urlopen(req, timeout=25, context=ctx)

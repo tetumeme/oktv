@@ -109,6 +109,14 @@ class Spider(BaseSpider):
             hd["X-Requested-With"] = "XMLHttpRequest"
         if headers:
             hd.update(headers)
+        net = getattr(self, "net", None)
+        if net is not None:
+            try:
+                ck = str(net.getCookie(url) or "")
+                if ck:
+                    hd["Cookie"] = ck
+            except Exception:
+                pass
         try:
             req = Request(url, data=data, headers=hd) if data is not None else Request(url, headers=hd)
             if opener is not None:

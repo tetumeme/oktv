@@ -37,10 +37,56 @@ SITES = [
         "key": "missav",
         "name": "MissAV",
         "home": "https://missav.mrst.one",
+        "login": "https://missav.mrst.one/cn/saved",
         "login_api": "/cn/api/login",
-        "login_cookie": "missav_session",
+        "icon": "https://www.google.com/s2/favicons?domain=missav.mrst.one&sz=64",
         "aliases": ["https://missav.media", "https://missav.ws"],
         "desc": "登录后可同步收藏与观看记录",
+    },
+    {
+        "key": "javdb",
+        "name": "JavDB",
+        "home": "https://javdb.com",
+        "login": "https://javdb.com/login",
+        "icon": "https://www.google.com/s2/favicons?domain=javdb.com&sz=64",
+        "aliases": [],
+        "desc": "登录需图形验证码；登录后点「手动填CK」保存",
+    },
+    {
+        "key": "archivebate",
+        "name": "ArchiveBate",
+        "home": "https://archivebate.com",
+        "login": "https://archivebate.com/login",
+        "icon": "https://www.google.com/s2/favicons?domain=archivebate.com&sz=64",
+        "aliases": [],
+        "desc": "登录后点「手动填CK」保存",
+    },
+    {
+        "key": "pornhub",
+        "name": "Pornhub",
+        "home": "https://cn.pornhub.com",
+        "login": "https://cn.pornhub.com/login",
+        "icon": "https://www.google.com/s2/favicons?domain=pornhub.com&sz=64",
+        "aliases": [],
+        "desc": "登录需验证码；登录后点「手动填CK」保存",
+    },
+    {
+        "key": "jable",
+        "name": "Jable",
+        "home": "https://jable.tv",
+        "login": "https://jable.tv/",
+        "icon": "https://www.google.com/s2/favicons?domain=jable.tv&sz=64",
+        "aliases": [],
+        "desc": "网页登录后点「手动填CK」保存（脚本走 WebView 自带 cookie）",
+    },
+    {
+        "key": "18av",
+        "name": "18AV",
+        "home": "https://18av.mm-cg.com",
+        "login": "https://18av.mm-cg.com/zh/",
+        "icon": "https://www.google.com/s2/favicons?domain=18av.mm-cg.com&sz=64",
+        "aliases": [],
+        "desc": "登录后点「手动填CK」保存",
     },
 ]
 
@@ -180,7 +226,7 @@ class Spider(BaseSpider):
         return {
             "vod_id": "site:" + s["key"],
             "vod_name": s["name"],
-            "vod_pic": _favicon(s["home"]),
+            "vod_pic": s.get("icon") or _favicon(s["home"]),
             "vod_remarks": "已登录" if self._logged(s) else "未登录",
             "vod_content": s.get("desc", ""),
             "vod_tag": "folder",
@@ -192,7 +238,7 @@ class Spider(BaseSpider):
         return {
             "vod_id": "site:" + s["key"],
             "vod_name": s["name"] + " 设置",
-            "vod_pic": _favicon(s["home"]),
+            "vod_pic": s.get("icon") or _favicon(s["home"]),
             "vod_remarks": "已登录" if self._logged(s) else "未登录",
             "vod_tag": "folder",
             "style": {"type": "list"},
@@ -261,7 +307,7 @@ class Spider(BaseSpider):
         return {"list": [{
             "vod_id": sid,
             "vod_name": s["name"],
-            "vod_pic": _favicon(s["home"]),
+            "vod_pic": s.get("icon") or _favicon(s["home"]),
             "vod_remarks": "已登录" if logged else "未登录",
             "vod_content": "\n".join(lines),
         }]}
@@ -336,7 +382,9 @@ class Spider(BaseSpider):
         if act in ("login", "relogin"):
             if act == "relogin":
                 self._clear(s)
-            return self._do_login(s)
+            if s.get("login_api"):
+                return self._do_login(s)
+            return {"web": {"url": s.get("login") or s["home"], "mode": "view"}}
         if act == "logout":
             try:
                 self.net.req(s["home"] + "/cn/logout", {
