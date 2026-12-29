@@ -143,12 +143,34 @@ class Spider(BaseSpider):
         except Exception:
             return ""
 
+    def _probe(self):
+        """自查：系统 DNS 把 missav.ws 解成什么 IP，Python 侧 TLS 能否握手（结果缓存）。"""
+        if getattr(self, "_probe_cache", None) is not None:
+            return self._probe_cache
+        ip, tls = "?", "?"
+        try:
+            import socket
+            ip = socket.gethostbyname("missav.ws")
+        except Exception as e:
+            ip = "E:" + type(e).__name__[:10]
+        try:
+            import socket
+            import ssl
+            ctx = ssl.create_default_context()
+            raw = socket.create_connection(("missav.ws", 443), timeout=6)
+            sock = ctx.wrap_socket(raw, server_hostname="missav.ws")
+            tls = str(sock.version() or "ok")[:8]
+            sock.close()
+        except Exception as e:
+            tls = "X:" + type(e).__name__[:12]
+        self._probe_cache = (ip, tls)
+        return self._probe_cache
+
     def _diag(self, code, url):
-        """CF 拦截时塞进卡片副标题的诊断：HTTP 码 / WebView cookie 长度 / cf_clearance 有无 / UA 尾。"""
+        """CF 拦截时塞进卡片副标题的短诊断（要短，UI 一行只显示 ~35 字）。"""
         ck = self._cookie(url)
-        err = str(getattr(self, "_last_err", "") or "")
-        return "code=%s ck=%d cf=%s err=%s ua=%s" % (
-            code, len(ck), "Y" if "cf_clearance" in ck else "N", err[:48], self._ua()[-20:])
+        ip, tls = self._probe()
+        return "d=%s t=%s ck=%d" % (ip, tls, len(ck))
 
     def _hd(self, referer=None):
         return {
@@ -159,6 +181,7 @@ class Spider(BaseSpider):
         }
 
     def _req_once(self, net, url, hd):
+        self._last_err = ""
         r = net.req(url, {"headers": hd, "cookie": True, "timeout": 20000})
         if isinstance(r, dict):
             e = str(r.get("error") or "")
@@ -180,6 +203,8 @@ class Spider(BaseSpider):
                 # Invalid request options 多半是显式 Cookie 头里有非法字符，去掉显式头再试
                 if "Invalid request" in self._last_err and "Cookie" in hd:
                     hd.pop("Cookie", None)
+                    r = self._req_once(net, url, hd)
+                if "SSL" in self._last_err:
                     r = self._req_once(net, url, hd)
                 if isinstance(r, dict):
                     try:
@@ -306,12 +331,12 @@ class Spider(BaseSpider):
         code, h = self._get(HOST + "/cn/new")
         if self._blocked(code, h):
             result["list"] = [self._verify_card(
-                "需过 CF | " + self._diag(code, HOST + "/cn/new"))]
+                self._diag(code, HOST + "/cn/new"))]
             return result
         cards = self._cards(h)
         if not cards:
             result["list"] = [self._verify_card(
-                "列表为空 | " + self._diag(code, HOST + "/cn/new"))]
+                "empty " + self._diag(code, HOST + "/cn/new"))]
             return result
         result["list"] = cards
         return result
@@ -336,7 +361,7 @@ class Spider(BaseSpider):
         url = self._cat_url(tid, page, extend)
         code, h = self._get(url)
         if self._blocked(code, h):
-            return {"list": [self._verify_card("需过 CF | " + self._diag(code, url))],
+            return {"list": [self._verify_card(self._diag(code, url))],
                     "page": page, "pagecount": page, "limit": 1, "total": 1}
         cards = self._cards(h)
         pc = max(self._pagecount(h), page)
@@ -422,7 +447,7 @@ class Spider(BaseSpider):
             cards = self._recombee_search(kw) if page == 1 else []
             if cards:
                 return {"list": cards, "page": 1, "pagecount": 1, "limit": len(cards)}
-            return {"list": [self._verify_card("需过 CF | " + self._diag(code, url))],
+            return {"list": [self._verify_card(self._diag(code, url))],
                     "page": page, "pagecount": page}
         cards = self._cards(h)
         pc = self._pagecount(h) or (page + 1 if len(cards) >= 12 else page)
