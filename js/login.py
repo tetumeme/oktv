@@ -36,6 +36,7 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 SITES = [
     {
         "key": "missav",
+        "icon": "https://missav.mrst.one/img/favicon.png",
         "name": "MissAV",
         "home": "https://missav.mrst.one",
         "login": "https://missav.mrst.one/cn/saved",
@@ -47,6 +48,7 @@ SITES = [
     },
     {
         "key": "javdb",
+        "icon": "https://javdb.com/favicon-32x32.png",
         "name": "JavDB",
         "home": "https://javdb.com",
         "login": "https://javdb.com/login",
@@ -56,6 +58,7 @@ SITES = [
     },
     {
         "key": "archivebate",
+        "icon": "https://archivebate.com/logo/app.ico",
         "name": "ArchiveBate",
         "home": "https://archivebate.com",
         "login": "https://archivebate.com/login",
@@ -65,6 +68,7 @@ SITES = [
     },
     {
         "key": "pornhub",
+        "icon": "https://ei.phncdn.com/www-static/favicon.ico",
         "name": "Pornhub",
         "home": "https://cn.pornhub.com",
         "login": "https://cn.pornhub.com/login",
@@ -73,6 +77,7 @@ SITES = [
     },
     {
         "key": "jable",
+        "icon": "https://jable.tv/favicon.ico",
         "name": "Jable",
         "home": "https://jable.tv",
         "login": "https://jable.tv/",
@@ -81,6 +86,7 @@ SITES = [
     },
     {
         "key": "18av",
+        "icon": "https://18av.mm-cg.com/favicon.ico",
         "name": "18AV",
         "home": "https://18av.mm-cg.com",
         "login": "https://18av.mm-cg.com/zh/",
@@ -99,8 +105,7 @@ ACTIONS = [
 
 
 def _favicon(home):
-    host = re.sub(r"^https?://", "", home).split("/")[0]
-    return "https://www.google.com/s2/favicons?domain=%s&sz=64" % host
+    return home.rstrip("/") + "/favicon.ico"
 
 
 class Spider(BaseSpider):
