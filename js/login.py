@@ -45,9 +45,9 @@ SITES = [
 ]
 
 ACTIONS = [
-    ("login", "登录", "打开登录页，登录成功后自动关闭"),
-    ("relogin", "重新登录", "清除状态后重新打开登录页"),
-    ("input", "手动填CK", "粘贴 Cookie 串并可选填用户名"),
+    ("login", "登录", "填邮箱密码登录"),
+    ("relogin", "重新登录", "清除状态后重新登录"),
+    ("input", "手动填CK", "粘贴 Cookie 串，可选填用户名"),
     ("copy", "复制CK", "弹窗显示当前站点 Cookie"),
     ("logout", "退出登录", "清除登录状态"),
 ]
@@ -222,7 +222,8 @@ class Spider(BaseSpider):
         }
 
     def homeVideoContent(self):
-        return {"list": [self._card(s) for s in SITES]}
+        # 置空，避免 App 在「推荐」tab 重复显示
+        return {"list": []}
 
     def categoryContent(self, tid, pg=1, filter=None, extend=None):
         t = str(tid or "all")
