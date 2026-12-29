@@ -34,6 +34,9 @@ from urllib.parse import quote, urljoin
 from urllib.request import Request, urlopen
 
 HOST = "https://missav.ws"
+# 主站整站挂 CF（HTTP 抓不动），用带前缀 class 的同内容镜像站绕过：
+#   missav.media / missav.mrst.one（missav.fans 302 到 mrst.one），页面结构一样，类名前缀不同。
+HOSTS = ["https://missav.media", "https://missav.mrst.one", "https://missav.ws"]
 UA_FALLBACK = ("Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 "
                "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
 
@@ -95,17 +98,21 @@ except Exception:
 
 class Spider(BaseSpider):
 
+    host = HOSTS[0]
+
     def __init__(self):
         try:
             BaseSpider.__init__(self)
         except Exception:
             pass
+        self.host = HOSTS[0]
 
     def getName(self):
         return "MissAV"
 
     def init(self, extend=""):
-        pass
+        self.host = HOSTS[0]
+        self._probe_cache = None
 
     # ---------- 基础工具 ----------
 
@@ -178,7 +185,7 @@ class Spider(BaseSpider):
             "User-Agent": self._ua(),
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
             "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
-            "Referer": referer or (HOST + "/"),
+            "Referer": referer or (self.host + "/"),
         }
 
     def _req_once(self, net, url, hd):
@@ -240,6 +247,18 @@ class Spider(BaseSpider):
                 self._last_err = "py:" + type(e).__name__
             return 0, ""
 
+    def _fetch(self, path):
+        """按 host 顺序抓页面（path 以 / 开头）：被 CF 拦或请求失败就换下一个镜像。"""
+        order = [self.host] + [h for h in HOSTS if h != self.host]
+        last = (0, "")
+        for h in order:
+            code, text = self._get(h + path)
+            if not self._blocked(code, text):
+                self.host = h
+                return code, text
+            last = (code, text)
+        return last
+
     @staticmethod
     def _blocked(code, text):
         """判断是不是 Cloudflare 挑战页（cf-mitigated: challenge / 挑战 HTML）。"""
@@ -270,7 +289,7 @@ class Spider(BaseSpider):
         act = str(action or "").strip()
         if act == "verify":
             return {"web": {
-                "url": HOST + "/cn/new",
+                "url": self.host + "/cn/new",
                 "mode": "view",
                 "cookie": [{"keys": ["cf_clearance"]}],
             }}
@@ -335,7 +354,7 @@ class Spider(BaseSpider):
 
     @staticmethod
     def _pagecount(h):
-        m = re.search(r'id="price-currency"[^>]*>\s*/?\s*(\d+)', str(h or ""))
+        m = re.search(r'id="[^"]*price-currency"[^>]*>\s*/?\s*(\d+)', str(h or ""))
         return int(m.group(1)) if m else 0
 
     # ---------- 入口 ----------
@@ -344,21 +363,21 @@ class Spider(BaseSpider):
         classes = [{"type_id": tid, "type_name": name} for tid, name in CATS]
         filters = {tid: FILTERS for tid, _ in CATS}
         result = {"class": classes, "filters": filters, "list": []}
-        code, h = self._get(HOST + "/cn/new")
+        code, h = self._fetch("/cn/new")
         if self._blocked(code, h):
             result["list"] = [self._verify_card(
-                self._diag(code, HOST + "/cn/new"))]
+                self._diag(code, self.host + "/cn/new"))]
             return result
         cards = self._cards(h)
         if not cards:
             result["list"] = [self._verify_card(
-                "empty " + self._diag(code, HOST + "/cn/new"))]
+                "empty " + self._diag(code, self.host + "/cn/new"))]
             return result
         result["list"] = cards
         return result
 
     def _cat_url(self, tid, page, extend):
-        url = "%s/cn/%s?page=%d" % (HOST, tid, page)
+        url = "/cn/%s?page=%d" % (tid, page)
         ext = extend if isinstance(extend, dict) else {}
         f = str(ext.get("filters") or "").strip()
         s = str(ext.get("sort") or "").strip()
@@ -375,9 +394,9 @@ class Spider(BaseSpider):
             page = 1
         tid = str(tid or "new").strip()
         url = self._cat_url(tid, page, extend)
-        code, h = self._get(url)
+        code, h = self._fetch(url)
         if self._blocked(code, h):
-            return {"list": [self._verify_card(self._diag(code, url))],
+            return {"list": [self._verify_card(self._diag(code, self.host + url))],
                     "page": page, "pagecount": page, "limit": 1, "total": 1}
         cards = self._cards(h)
         pc = max(self._pagecount(h), page)
@@ -457,13 +476,13 @@ class Spider(BaseSpider):
             page = max(1, int(pg))
         except Exception:
             page = 1
-        url = "%s/cn/search/%s?page=%d" % (HOST, quote(kw, safe=""), page)
-        code, h = self._get(url)
+        url = "/cn/search/%s?page=%d" % (quote(kw, safe=""), page)
+        code, h = self._fetch(url)
         if self._blocked(code, h):
             cards = self._recombee_search(kw) if page == 1 else []
             if cards:
                 return {"list": cards, "page": 1, "pagecount": 1, "limit": len(cards)}
-            return {"list": [self._verify_card(self._diag(code, url))],
+            return {"list": [self._verify_card(self._diag(code, self.host + url))],
                     "page": page, "pagecount": page}
         cards = self._cards(h)
         pc = self._pagecount(h) or (page + 1 if len(cards) >= 12 else page)
@@ -494,7 +513,7 @@ class Spider(BaseSpider):
 
     def _rows(self, h):
         rows = {}
-        for m in re.finditer(r'<div class="text-secondary">\s*<span>([^<]+?)</span>([\s\S]*?)</div>',
+        for m in re.finditer(r'<div[^>]*class="[^"]*\btext-secondary\b[^"]*"[^>]*>\s*<span>([^<]+?)</span>([\s\S]*?)</div>',
                              h or ""):
             key = self._clean(m.group(1)).rstrip(":：")
             vh = m.group(2)
@@ -565,10 +584,10 @@ class Spider(BaseSpider):
                 pass
         return "\n".join(out)
 
-    _SURRIT_RE = re.compile(r"https?://surrit\.[^\"'\\\s]+/[a-f0-9\-]+/[^\"'\s]*\.m3u8", re.I)
+    _SURRIT_RE = re.compile(r"https?://[\w.-]*surrit\.[^\"'\\\s]+/[a-f0-9\-]+/[^\"'\s]*\.m3u8", re.I)
 
     def _m3u8(self, h):
-        """从详情页（含打包 JS）找 surrit m3u8。"""
+        """从详情页（含打包 JS）找 surrit m3u8（镜像主机带前缀，如 c-surrit.mrstcdn.store）。"""
         src = str(h or "")
         chunks = [src]
         if "eval(" in src:
@@ -578,18 +597,19 @@ class Spider(BaseSpider):
             m = self._SURRIT_RE.search(c)
             if m:
                 return m.group(0)
-            m = re.search(r"https?://(surrit\.[^/\"'\s]+)/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-"
+            m = re.search(r"https?://([\w.-]*surrit\.[^/\"'\s]+)/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-"
                           r"[a-f0-9]{4}-[a-f0-9]{12})", c, re.I)
             if m:
                 return "https://%s/%s/playlist.m3u8" % (m.group(1), m.group(2))
             m = re.search(r"([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})", c, re.I)
             if m and "surrit" in c.lower():
-                return "https://surrit.mrstcdn.store/%s/playlist.m3u8" % m.group(1)
+                host = "c-surrit.mrstcdn.store" if "mrstcdn" in c.lower() else "surrit.com"
+                return "https://%s/%s/playlist.m3u8" % (host, m.group(1))
         return ""
 
     def _variants(self, m3u8, header):
         """解析 master m3u8 → 多画质（按分辨率降序）。"""
-        _, body = self._get(m3u8, referer=HOST + "/")
+        _, body = self._get(m3u8, referer=self.host + "/")
         if "#EXT-X-STREAM-INF" not in body:
             return []
         out, lines = [], body.splitlines()
@@ -618,8 +638,8 @@ class Spider(BaseSpider):
             slug = self._slug(slug)
         if not slug:
             return {"list": []}
-        url = HOST + "/cn/" + slug
-        code, h = self._get(url)
+        url = "/cn/" + slug
+        code, h = self._fetch(url)
         if self._blocked(code, h):
             # 详情页也被 CF 拦：给最小卡片，播放时走 parse:1 让 App 弹 CF 验证并嗅探
             return {"list": [{
@@ -684,10 +704,10 @@ class Spider(BaseSpider):
 
     def playerContent(self, flag, id, vipFlags=None):
         u = str(id or "").strip()
-        header = {"User-Agent": self._ua(), "Referer": HOST + "/"}
+        header = {"User-Agent": self._ua(), "Referer": self.host + "/"}
         if u.startswith("page:"):
             return {"parse": 1, "jx": 0, "playUrl": "",
-                    "url": HOST + "/cn/" + u[5:], "header": header}
+                    "url": self.host + "/cn/" + u[5:], "header": header}
         if u.startswith("direct:"):
             m3 = u[7:]
             vals = self._variants(m3, header)
