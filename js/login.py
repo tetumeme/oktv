@@ -2,7 +2,7 @@
 """账号管理（登录管理源）— 纯标准库。
 
 各站点登录集中管理：
-  列表   站点卡（favicon 封面），角标显示「未登录」或「已登录：用户名」
+  列表   站点卡（favicon 封面），角标显示「未登录」或「已登录」
   详情   点进站点是操作列表：登录 / 重新登录 / 手动填CK / 复制CK / 退出登录
   登录   dialog 填邮箱密码 → 爬虫 POST 站点登录接口 → 拿用户名存 self.local，
          登录 cookie（session）由 net 自动存入 WebView CookieManager，
@@ -37,15 +37,15 @@ SITES = [
         "key": "missav",
         "name": "MissAV",
         "home": "https://missav.mrst.one",
-        "login": "/cn/api/login",
+        "login_cookie": "missav_session",
         "aliases": ["https://missav.media", "https://missav.ws"],
         "desc": "登录后可同步收藏与观看记录",
     },
 ]
 
 ACTIONS = [
-    ("login", "登录", "填邮箱密码登录"),
-    ("relogin", "重新登录", "清除状态后重新登录"),
+    ("login", "登录", "打开登录页，登录成功后自动关闭"),
+    ("relogin", "重新登录", "清除状态后重新打开登录页"),
     ("input", "手动填CK", "粘贴 Cookie 串并可选填用户名"),
     ("copy", "复制CK", "弹窗显示当前站点 Cookie"),
     ("logout", "退出登录", "清除登录状态"),
@@ -107,6 +107,24 @@ class Spider(BaseSpider):
         except Exception:
             return ""
 
+    def _local_get(self, key):
+        try:
+            return str(self.local.get(key) or "")
+        except Exception:
+            return ""
+
+    def _local_set(self, key, val):
+        try:
+            self.local.set(key, str(val or ""))
+        except Exception:
+            pass
+
+    def _local_del(self, key):
+        try:
+            self.local.delete(key)
+        except Exception:
+            pass
+
     def _save_user(self, s, name):
         try:
             self.local.set(s["key"] + "_user", str(name or ""))
@@ -114,10 +132,8 @@ class Spider(BaseSpider):
             pass
 
     def _clear_user(self, s):
-        try:
-            self.local.delete(s["key"] + "_user")
-        except Exception:
-            pass
+        self._local_del(s["key"] + "_user")
+        self._local_del(s["key"] + "_before")
 
     def _set_cookie(self, url, name, value, max_age=None):
         """写 cookie；max_age=0 表示过期（等价于删除）。"""
@@ -132,6 +148,17 @@ class Spider(BaseSpider):
             return True
         except Exception:
             return False
+
+    def _logged(self, s):
+        """已登录 = 用户名记录存在，或 login_cookie 相对登录动作时的基准值已变化（Laravel 登录 regenerate）。"""
+        if self._username(s):
+            return True
+        key = s.get("login_cookie")
+        if not key:
+            return False
+        cur = self._ck_get(self._cookie(s["home"] + "/"), key)
+        before = self._local_get(s["key"] + "_before")
+        return bool(cur) and bool(before) and cur != before
 
     def _clear_domain_cookies(self, home):
         """清掉某域下所有 cookie（覆盖为过期）。"""
@@ -149,12 +176,11 @@ class Spider(BaseSpider):
             self._clear_domain_cookies(home)
 
     def _card(self, s):
-        name = self._username(s)
         return {
             "vod_id": "site:" + s["key"],
             "vod_name": s["name"],
             "vod_pic": _favicon(s["home"]),
-            "vod_remarks": ("已登录：" + name) if name else "未登录",
+            "vod_remarks": "已登录" if self._logged(s) else "未登录",
             "vod_content": s.get("desc", ""),
             "vod_tag": "folder",
             "style": {"type": "rect", "ratio": 1.0},
@@ -207,67 +233,17 @@ class Spider(BaseSpider):
         s = self._site(sid)
         if s is None:
             return {"list": []}
-        name = self._username(s)
+        logged = self._logged(s)
         ck = self._cookie(s["home"] + "/")
-        lines = ["状态：" + (("已登录：" + name) if name else "未登录"),
+        lines = ["状态：" + ("已登录" if logged else "未登录"),
                  "Cookie 长度：%d" % len(ck)]
         return {"list": [{
             "vod_id": sid,
             "vod_name": s["name"],
             "vod_pic": _favicon(s["home"]),
-            "vod_remarks": ("已登录：" + name) if name else "未登录",
+            "vod_remarks": "已登录" if logged else "未登录",
             "vod_content": "\n".join(lines),
         }]}
-
-    # ---------- 登录（dialog 填账号密码 → POST 登录接口） ----------
-
-    def _do_login(self, s):
-        try:
-            result = self.dialog({
-                "title": s["name"] + " 登录",
-                "message": "输入注册邮箱和密码登录",
-                "cancelable": True,
-                "inputs": [
-                    {"name": "email", "label": "邮箱", "type": "text", "required": True},
-                    {"name": "password", "label": "密码", "type": "password", "required": True},
-                ],
-                "buttons": [{"id": "ok", "label": "登录"}],
-            })
-        except Exception as e:
-            return {"msg": "弹窗失败：" + type(e).__name__}
-        if not result or result.get("button") != "ok":
-            return {}
-        vals = result.get("values") or {}
-        email = str(vals.get("email") or "").strip()
-        password = str(vals.get("password") or "")
-        if not email or not password:
-            return {"msg": "请填写邮箱和密码"}
-        try:
-            r = self.net.req(s["home"] + s["login"], {
-                "postType": "json",
-                "data": {"email": email, "password": password, "remember": True},
-                "cookie": True,
-                "headers": {
-                    "Accept": "application/json",
-                    "User-Agent": UA,
-                    "Referer": s["home"] + "/cn/saved",
-                },
-                "timeout": 20000,
-            })
-        except Exception as e:
-            return {"msg": "请求失败：" + type(e).__name__}
-        content = (r or {}).get("content") or ""
-        try:
-            data = json.loads(content) if isinstance(content, str) else content
-        except Exception:
-            data = {}
-        user = (data.get("data") or {}).get("user") if isinstance(data, dict) else None
-        if user and isinstance(user, dict):
-            username = str(user.get("username") or user.get("name")
-                           or user.get("email") or email)
-            self._save_user(s, username)
-            return {"msg": "登录成功：" + username}
-        return {"msg": "登录失败，请检查账号密码"}
 
     def action(self, action):
         a = str(action or "").strip()
@@ -278,11 +254,19 @@ class Spider(BaseSpider):
         s = self._site(sid)
         if s is None or not act:
             return {}
-        if act == "login":
-            return self._do_login(s)
-        if act == "relogin":
-            self._clear(s)
-            return self._do_login(s)
+        if act in ("login", "relogin"):
+            if act == "relogin":
+                self._clear(s)
+            # 记录登录动作时的 login_cookie 基准值（匿名 session），登录成功后 regenerate 会变化
+            key = s.get("login_cookie")
+            if key:
+                cur = self._ck_get(self._cookie(s["home"] + "/"), key)
+                self._local_set(s["key"] + "_before", cur)
+            return {"web": {
+                "url": s["home"] + "/cn/saved",
+                "mode": "view",
+                "cookie": [{"url": s["home"] + "/", "keys": [key] if key else []}],
+            }}
         if act == "logout":
             self._clear(s)
             return {"msg": "已退出登录：" + s["name"]}
