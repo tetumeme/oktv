@@ -36,7 +36,7 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 SITES = [
     {
         "key": "missav",
-        "icon": "https://missav.mrst.one/missav/logo-square.png",
+        "icon": "https://raw.githubusercontent.com/tetumeme/oktv/main/icons/missav.png",
         "name": "MissAV",
         "home": "https://missav.mrst.one",
         "login": "https://missav.mrst.one/cn/saved",
@@ -48,7 +48,7 @@ SITES = [
     },
     {
         "key": "javdb",
-        "icon": "https://javdb.com/apple-touch-icon.png",
+        "icon": "https://raw.githubusercontent.com/tetumeme/oktv/main/icons/javdb.png",
         "name": "JavDB",
         "home": "https://javdb.com",
         "login": "https://javdb.com/login",
@@ -58,7 +58,7 @@ SITES = [
     },
     {
         "key": "archivebate",
-        "icon": "https://archivebate.com/logo/logo.png",
+        "icon": "https://raw.githubusercontent.com/tetumeme/oktv/main/icons/archivebate.png",
         "name": "ArchiveBate",
         "home": "https://archivebate.com",
         "login": "https://archivebate.com/login",
@@ -68,7 +68,7 @@ SITES = [
     },
     {
         "key": "pornhub",
-        "icon": "https://ei.phncdn.com/www-static/favicon.ico",
+        "icon": "https://raw.githubusercontent.com/tetumeme/oktv/main/icons/pornhub.png",
         "name": "Pornhub",
         "home": "https://cn.pornhub.com",
         "login": "https://cn.pornhub.com/login",
@@ -77,7 +77,7 @@ SITES = [
     },
     {
         "key": "jable",
-        "icon": "https://jable.tv/favicon.ico",
+        "icon": "https://raw.githubusercontent.com/tetumeme/oktv/main/icons/jable.png",
         "name": "Jable",
         "home": "https://jable.tv",
         "login": "https://jable.tv/",
@@ -86,7 +86,7 @@ SITES = [
     },
     {
         "key": "123av",
-        "icon": "https://123av.com/assets/123av/logo-square.png",
+        "icon": "https://raw.githubusercontent.com/tetumeme/oktv/main/icons/123av.png",
         "name": "123AV",
         "home": "https://123av.com",
         "login": "https://123av.com/cn",
@@ -94,15 +94,6 @@ SITES = [
         "logout_method": "POST",
         "hosts": ["https://123av.com"],
         "desc": "网页登录（需人机验证），登录后返回点「手动填CK」保存",
-    },
-    {
-        "key": "18av",
-        "icon": "https://18av.mm-cg.com/favicon.ico",
-        "name": "18AV",
-        "home": "https://18av.mm-cg.com",
-        "login": "https://18av.mm-cg.com/zh/",
-        "hosts": ["https://18av.mm-cg.com"],
-        "desc": "网页登录，登录后返回点「手动填CK」保存",
     },
 ]
 

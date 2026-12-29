@@ -2,9 +2,9 @@
   "sites": [
     {
       "key": "login",
-      "name": "账号管理[py] v13",
+      "name": "账号管理[py] v14",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/login.py?v=13",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/login.py?v=14",
       "ext": "",
       "searchable": 0,
       "quickSearch": 0,
@@ -692,9 +692,9 @@
     },
     {
       "key": "manko",
-      "name": "Manko[py] v11",
+      "name": "Manko[py] v12",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/manko.py?v=11",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/manko.py?v=12",
       "ext": "proxy",
       "searchable": 1,
       "quickSearch": 1,

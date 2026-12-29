@@ -10,7 +10,8 @@ from urllib.parse import quote, urljoin
 from urllib.request import Request, urlopen
 
 HOST = "https://manko.fun"
-API = "https://alpharomeo.shop/"
+# 接口域名写在 manko.fun 首页的 window.ip / window.ip2 里，会变；先用这两个兜底
+API_HOSTS = ["chinaevergreeen.com", "meetlocal.shop"]
 EMBED = "https://sadie-shop.site"
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36")
@@ -78,10 +79,12 @@ class Spider(BaseSpider):
         self.host = HOST
         self._ctx = None
         self._names = {}
+        self._api_hosts = None
 
     def init(self, extend=""):
         self.host = HOST
         self._ctx = None
+        self._api_hosts = None
         cfg = {}
         if extend:
             try:
@@ -131,25 +134,51 @@ class Spider(BaseSpider):
         except Exception:
             return None, ""
 
+    def _get_api_hosts(self):
+        """接口域名从 manko.fun 首页的 window.ip / window.ip2 解析；解析不到用默认兜底。"""
+        if self._api_hosts is not None:
+            return self._api_hosts
+        hosts = []
+        try:
+            body, _ = self._open(self.host + "/", timeout=15)
+            if body:
+                text = body.decode("utf-8", "ignore")
+                for m in re.finditer(r"window\.ip2?\s*=\s*['\"]([^'\"]+)['\"]", text):
+                    h = m.group(1).strip()
+                    if h and h not in hosts:
+                        hosts.append(h)
+        except Exception:
+            pass
+        for h in API_HOSTS:
+            if h not in hosts:
+                hosts.append(h)
+        self._api_hosts = hosts
+        return hosts
+
     def _api(self, path):
-        url = path if path.startswith("http") else API + path
-        body, ctype = self._open(url, True)
-        if not body:
-            return None
-        try:
-            obj = json.loads(body.decode("utf-8", "ignore"))
-        except Exception:
-            return None
-        if not isinstance(obj, dict):
-            return obj
-        data = obj.get("data")
-        if not data:
-            return obj
-        try:
-            raw = b91decode(str(data)).decode("utf-8", "ignore")
-            return json.loads(raw)
-        except Exception:
-            return None
+        if path.startswith("http"):
+            urls = [path]
+        else:
+            urls = ["https://" + h + "/" + path for h in self._get_api_hosts()]
+        for url in urls:
+            body, ctype = self._open(url, api=True)
+            if not body:
+                continue
+            try:
+                obj = json.loads(body.decode("utf-8", "ignore"))
+            except Exception:
+                continue
+            if not isinstance(obj, dict):
+                return obj
+            data = obj.get("data")
+            if not data:
+                return obj
+            try:
+                raw = b91decode(str(data)).decode("utf-8", "ignore")
+                return json.loads(raw)
+            except Exception:
+                continue
+        return None
 
     def _resolve(self, embed):
         # sadie-shop 中转页 /e/{code} -> /stream?id={code} -> media.stream
