@@ -82,8 +82,7 @@ class Spider(BaseSpider):
             "Accept-Language": "zh-CN,zh;q=0.9",
             "Referer": self.host + "/",
         }
-        try:
-            net = getattr(self, "net", None)
+        net = getattr(self, "net", None)
         if net is not None:
             try:
                 ck = str(net.getCookie(url) or "")
@@ -91,7 +90,8 @@ class Spider(BaseSpider):
                     hd["Cookie"] = ck
             except Exception:
                 pass
-        req = urllib.request.Request(url, headers=hd)
+        try:
+            req = urllib.request.Request(url, headers=hd)
             ctx = self._ssl_ctx()
             if ctx is not None:
                 resp = urllib.request.urlopen(req, timeout=25, context=ctx)
