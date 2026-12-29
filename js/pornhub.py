@@ -122,11 +122,13 @@ class Spider(BaseSpider):
             if not poster:
                 poster = re.search(r'data-src="(https://[^"]+)"', seg)
             seen.add(vk)
+            dur = re.search(r'<var[^>]*>\s*([0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?)\s*</var>', seg)
+            rem = dur.group(1) if dur else ""
             out.append({
                 "vod_id": vk,
                 "vod_name": name,
+                "vod_remarks": rem,
                 "vod_pic": poster.group(1) if poster else "",
-                "vod_remarks": "",
             })
         return out
 

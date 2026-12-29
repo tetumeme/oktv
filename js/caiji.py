@@ -115,11 +115,15 @@ class Spider(BaseSpider):
             vid = str(v.get("vod_id") or "")
             if not vid:
                 continue
+            # 角标规则：站内「更新至X集」类角标保留，否则用时长
+            note = str(v.get("vod_remarks") or "").strip()
+            if not re.match(r"更新|集|完结|全\d+集", note):
+                note = self._dur(v.get("vod_dur"))
             card = {
                 "vod_id": vid,
                 "vod_name": str(v.get("vod_name") or vid),
                 "vod_pic": str(v.get("vod_pic") or ""),
-                "vod_remarks": str(v.get("vod_remarks") or ""),
+                "vod_remarks": note,
             }
             if v.get("type_name"):
                 card["type_name"] = str(v.get("type_name"))
@@ -127,6 +131,17 @@ class Spider(BaseSpider):
                 card["vod_year"] = str(v.get("vod_year"))
             out.append(card)
         return out
+
+    @staticmethod
+    def _dur(v):
+        t = str(v or "").strip()
+        m = re.match(r"^(\d+):(\d{1,2})(?::(\d{1,2}))?$", t)
+        if not m:
+            return ""
+        a, b, c = m.group(1), m.group(2), m.group(3)
+        if c is not None:
+            return "%d:%02d:%02d" % (int(a), int(b), int(c))
+        return "%d:%02d" % (int(a), int(b))
 
     def _classes(self, j):
         out = []
@@ -154,11 +169,19 @@ class Spider(BaseSpider):
                 continue
             froms.append(flag)
             urls.append(txt)
+        note = g("note")
+        if not re.match(r"更新|集|完结|全\d+集", note):
+            note = self._dur(g("dur")) or note
         return {
             "vod_id": vid,
-            "vod_name": g("name") or vid,
+            "vod_name": f"{g('name') or vid} {g('sub')}".strip(),
             "vod_pic": g("pic"),
-            "vod_remarks": g("note"),
+            "vod_remarks": note,
+            "type_name": g("type"),
+            "vod_year": g("year"),
+            "vod_area": g("area"),
+            "vod_actor": g("actor"),
+            "vod_director": g("director"),
             "vod_content": g("des"),
             "vod_play_from": "$$".join(froms),
             "vod_play_url": "$$".join(urls),

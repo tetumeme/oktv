@@ -152,7 +152,7 @@ class Spider(BaseSpider):
                 "vod_name": self._clean(tm.group(1)) if tm else vid,
                 "vod_pic": self._hq(im.group(1)) if im else "",
                 "vod_remarks": self._clean(dm.group(1)) if dm else "",
-                "style": {"type": "rect", "ratio": 1.5},
+                "style": {"type": "rect", "ratio": 1.78},
             })
         return out
 
