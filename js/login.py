@@ -132,6 +132,7 @@ class Spider(BaseSpider):
                 self._set_cookie(home + "/", k, "", 0)
 
     def _card(self, s):
+        """站点卡：favicon 封面，角标显示登录状态；点击进入操作列表。"""
         logged = self._logged(s)
         return {
             "vod_id": s["key"],
@@ -139,7 +140,19 @@ class Spider(BaseSpider):
             "vod_pic": _favicon(s["home"]),
             "vod_remarks": "已登录" if logged else "未登录",
             "vod_content": s.get("desc", ""),
+            "vod_tag": "folder",
             "style": {"type": "rect", "ratio": 1.0},
+        }
+
+    def _op_card(self, s, act, name, desc):
+        """操作卡：带 action 字段，点击直接触发 action()（返回 web 时由 App 弹窗）。"""
+        return {
+            "vod_id": s["key"] + ":" + act,
+            "vod_name": name,
+            "vod_pic": "",
+            "vod_remarks": desc,
+            "action": act + ":" + s["key"],
+            "style": {"type": "list"},
         }
 
     # ---------- 入口 ----------
@@ -148,7 +161,7 @@ class Spider(BaseSpider):
         for s in SITES:
             self._sync(s)
         return {
-            "class": [{"type_id": "all", "type_name": "全部"}],
+            "class": [{"type_id": "all", "type_name": "站点"}],
             "filters": {},
             "list": [self._card(s) for s in SITES],
         }
@@ -157,6 +170,14 @@ class Spider(BaseSpider):
         return {"list": [self._card(s) for s in SITES]}
 
     def categoryContent(self, tid, pg=1, filter=None, extend=None):
+        t = str(tid or "all")
+        if t.startswith("site:"):
+            s = self._site(t[5:])
+            if s is None:
+                return {"list": [], "page": 1, "pagecount": 1, "limit": 0, "total": 0}
+            lst = [self._op_card(s, a, n, d) for a, n, d in ACTIONS]
+            return {"list": lst, "page": 1, "pagecount": 1,
+                    "limit": len(lst), "total": len(lst)}
         return {"list": [self._card(s) for s in SITES],
                 "page": 1, "pagecount": 1, "limit": len(SITES), "total": len(SITES)}
 
@@ -168,37 +189,25 @@ class Spider(BaseSpider):
                          if kw in s["name"].lower() or kw in s["key"].lower()]}
 
     def detailContent(self, ids):
+        """详情页只展示状态；操作在列表层用 action 卡片完成（详情页的 web 不会弹窗）。"""
         sid = str(ids[0] if ids else "").split(":")[0]
         s = self._site(sid)
         if s is None:
             return {"list": []}
         logged = self._logged(s)
         ck = self._cookie(s["home"] + "/")
-        lines = ["状态：已登录" if logged else "状态：未登录"]
-        lines.append("登录键：" + ", ".join(s["keys"]))
-        lines.append("Cookie 长度：%d" % len(ck))
+        lines = ["状态：" + ("已登录" if logged else "未登录"),
+                 "登录键：" + ", ".join(s["keys"]),
+                 "Cookie 长度：%d" % len(ck)]
         if not logged and ck:
             lines.append("有 Cookie 但缺登录键，可能需要重新登录")
-        lines.append("")
-        lines.append("操作：点击下方选集执行对应动作")
         return {"list": [{
             "vod_id": sid,
             "vod_name": s["name"],
             "vod_pic": _favicon(s["home"]),
             "vod_remarks": "已登录" if logged else "未登录",
             "vod_content": "\n".join(lines),
-            "vod_play_from": "操作",
-            "vod_play_url": "#".join(
-                "%s$%s:%s" % (name, sid, act) for act, name, _ in ACTIONS
-            ),
         }]}
-
-    def playerContent(self, flag, id, vipFlags=None):
-        """选集即动作：把点击交给 action()（playerContent 不真正播放）。"""
-        sid, _, act = str(id or "").partition(":")
-        res = self.action(act + ":" + sid)
-        return {"parse": 0, "jx": 0, "playUrl": "", "url": "",
-                "msg": res.get("msg", "")}
 
     def action(self, action):
         a = str(action or "").strip()
