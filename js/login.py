@@ -36,7 +36,7 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 SITES = [
     {
         "key": "missav",
-        "icon": "https://missav.mrst.one/img/favicon.png",
+        "icon": "https://missav.mrst.one/missav/logo-square.png",
         "name": "MissAV",
         "home": "https://missav.mrst.one",
         "login": "https://missav.mrst.one/cn/saved",
@@ -48,7 +48,7 @@ SITES = [
     },
     {
         "key": "javdb",
-        "icon": "https://javdb.com/favicon-32x32.png",
+        "icon": "https://javdb.com/apple-touch-icon.png",
         "name": "JavDB",
         "home": "https://javdb.com",
         "login": "https://javdb.com/login",
@@ -58,7 +58,7 @@ SITES = [
     },
     {
         "key": "archivebate",
-        "icon": "https://archivebate.com/logo/app.ico",
+        "icon": "https://archivebate.com/logo/logo.png",
         "name": "ArchiveBate",
         "home": "https://archivebate.com",
         "login": "https://archivebate.com/login",
@@ -83,6 +83,17 @@ SITES = [
         "login": "https://jable.tv/",
         "hosts": ["https://jable.tv"],
         "desc": "网页登录，登录后返回点「手动填CK」保存（源在 WebView 中自带 cookie）",
+    },
+    {
+        "key": "123av",
+        "icon": "https://123av.com/assets/123av/logo-square.png",
+        "name": "123AV",
+        "home": "https://123av.com",
+        "login": "https://123av.com/cn",
+        "logout": "/api/v1/auth/logout",
+        "logout_method": "POST",
+        "hosts": ["https://123av.com"],
+        "desc": "网页登录（需人机验证），登录后返回点「手动填CK」保存",
     },
     {
         "key": "18av",
@@ -187,12 +198,11 @@ class Spider(BaseSpider):
     def _logout(self, s):
         url = s.get("logout")
         if url:
+            opt = {"cookie": True, "headers": {"User-Agent": UA}, "timeout": 15000}
+            if s.get("logout_method") == "POST":
+                opt["method"] = "POST"
             try:
-                self.net.req(s["home"] + url, {
-                    "cookie": True,
-                    "headers": {"User-Agent": UA},
-                    "timeout": 15000,
-                })
+                self.net.req(s["home"] + url, opt)
             except Exception:
                 pass
         self._clear_cookies(s)
@@ -203,20 +213,10 @@ class Spider(BaseSpider):
     def _site_card(self, s):
         return {
             "vod_id": "site:" + s["key"],
-            "vod_name": s["name"],
-            "vod_pic": s.get("icon") or _favicon(s["home"]),
-            "vod_remarks": "已登录" if self._is_logged(s) else "未登录",
-            "vod_content": s.get("desc", ""),
-            "vod_tag": "folder",
-            "style": {"type": "rect", "ratio": 1.0},
-        }
-
-    def _setting_card(self, s):
-        return {
-            "vod_id": "site:" + s["key"],
             "vod_name": s["name"] + " 设置",
             "vod_pic": s.get("icon") or _favicon(s["home"]),
             "vod_remarks": "已登录" if self._is_logged(s) else "未登录",
+            "vod_content": s.get("desc", ""),
             "vod_tag": "folder",
             "style": {"type": "list"},
         }
@@ -237,8 +237,7 @@ class Spider(BaseSpider):
         # list 留空：避免 App 自动加写死的「推荐」tab
         return {
             "class": [
-                {"type_id": "all", "type_name": "总表"},
-                {"type_id": "names", "type_name": "网站设置"},
+                {"type_id": "all", "type_name": "网站设置"},
             ],
             "filters": {},
             "list": [],
@@ -257,10 +256,7 @@ class Spider(BaseSpider):
                 lst = [self._op_card(s, a, n, d) for a, n, d in ACTIONS]
             return {"list": lst, "page": 1, "pagecount": 1,
                     "limit": len(lst), "total": len(lst)}
-        if t == "names":
-            lst = [self._setting_card(s) for s in SITES]
-        else:
-            lst = [self._site_card(s) for s in SITES]
+        lst = [self._site_card(s) for s in SITES]
         return {"list": lst, "page": 1, "pagecount": 1,
                 "limit": len(lst), "total": len(lst)}
 
