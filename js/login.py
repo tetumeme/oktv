@@ -293,18 +293,23 @@ class Spider(BaseSpider):
             self._clear_domain_cookies(home)
         try:
             r = self.net.req(s["home"] + s.get("login_api", "/cn/api/login"), {
+                "method": "POST",
                 "postType": "json",
                 "data": {"email": email, "password": password, "remember": True},
                 "cookie": True,
                 "headers": {
                     "Accept": "application/json",
                     "User-Agent": UA,
+                    "Origin": s["home"],
                     "Referer": s["home"] + "/cn/saved",
                 },
                 "timeout": 20000,
             })
         except Exception as e:
             return {"msg": "请求失败：" + type(e).__name__}
+        err = str((r or {}).get("error") or "")
+        if err:
+            return {"msg": "请求异常：" + err[:60]}
         content = (r or {}).get("content") or ""
         try:
             data = json.loads(content) if isinstance(content, str) else content
@@ -317,7 +322,7 @@ class Spider(BaseSpider):
             self._save_user(s, name)
             return {"msg": "登录成功"}
         code = str((r or {}).get("code") or "")
-        return {"msg": "登录失败（%s），请检查账号密码" % (code or "?")}
+        return {"msg": "登录失败 HTTP %s，请检查账号密码" % (code or "?")}
 
     def action(self, action):
         a = str(action or "").strip()
