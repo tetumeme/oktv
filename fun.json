@@ -238,9 +238,9 @@
     },
     {
       "key": "MissAV",
-      "name": "MissAV[py] v2",
+      "name": "MissAV[py] v3",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/missav.py?v=2",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/missav.py?v=3",
       "ext": "",
       "searchable": 1,
       "quickSearch": 1,

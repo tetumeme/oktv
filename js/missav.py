@@ -146,8 +146,9 @@ class Spider(BaseSpider):
     def _diag(self, code, url):
         """CF 拦截时塞进卡片副标题的诊断：HTTP 码 / WebView cookie 长度 / cf_clearance 有无 / UA 尾。"""
         ck = self._cookie(url)
-        return "code=%s ck=%d cf=%s ua=%s" % (
-            code, len(ck), "Y" if "cf_clearance" in ck else "N", self._ua()[-28:])
+        err = str(getattr(self, "_last_err", "") or "")
+        return "code=%s ck=%d cf=%s err=%s ua=%s" % (
+            code, len(ck), "Y" if "cf_clearance" in ck else "N", err[:48], self._ua()[-20:])
 
     def _hd(self, referer=None):
         return {
@@ -157,25 +158,40 @@ class Spider(BaseSpider):
             "Referer": referer or (HOST + "/"),
         }
 
+    def _req_once(self, net, url, hd):
+        r = net.req(url, {"headers": hd, "cookie": True, "timeout": 20000})
+        if isinstance(r, dict):
+            e = str(r.get("error") or "")
+            if e:
+                self._last_err = e
+        return r
+
     def _get(self, url, referer=None):
         """返回 (http_code, text)。走 self.net（带 WebView cookie），没有 net 时退化 urllib。"""
         hd = self._hd(referer)
+        self._last_err = ""
         net = getattr(self, "net", None)
         if net is not None:
             try:
                 ck = self._cookie(url)
                 if ck:
                     hd["Cookie"] = ck
-                r = net.req(url, {"headers": hd, "cookie": True, "timeout": 20000})
-                code, content = 0, ""
+                r = self._req_once(net, url, hd)
+                # Invalid request options 多半是显式 Cookie 头里有非法字符，去掉显式头再试
+                if "Invalid request" in self._last_err and "Cookie" in hd:
+                    hd.pop("Cookie", None)
+                    r = self._req_once(net, url, hd)
                 if isinstance(r, dict):
-                    code = int(r.get("code") or 0)
+                    try:
+                        code = int(r.get("code") or 0)
+                    except Exception:
+                        code = 0
                     content = r.get("content")
                     if isinstance(content, (bytes, bytearray)):
                         content = bytes(content).decode("utf-8", "ignore")
-                return code, str(content or "")
-            except Exception:
-                pass
+                    return code, str(content or "")
+            except Exception as e:
+                self._last_err = str(e)[:60]
         try:
             req = Request(url, headers=hd)
             with urlopen(req, timeout=20) as r:
