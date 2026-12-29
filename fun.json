@@ -652,9 +652,9 @@
     },
     {
       "key": "manko",
-      "name": "Manko[py] v12",
+      "name": "Manko[py] v13",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/manko.py?v=12",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/manko.py?v=13",
       "ext": "proxy",
       "searchable": 1,
       "quickSearch": 1,

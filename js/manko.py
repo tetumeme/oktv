@@ -134,6 +134,18 @@ class Spider(BaseSpider):
         except Exception:
             return None, ""
 
+    def _lg(self, key):
+        try:
+            return str(self.local.get(key) or "")
+        except Exception:
+            return ""
+
+    def _ls(self, key, val):
+        try:
+            self.local.set(key, str(val or ""))
+        except Exception:
+            pass
+
     def _get_api_hosts(self):
         """接口域名从 manko.fun 首页的 window.ip / window.ip2 解析；解析不到用默认兜底。"""
         if self._api_hosts is not None:
@@ -149,35 +161,45 @@ class Spider(BaseSpider):
                         hosts.append(h)
         except Exception:
             pass
+        for h in self._lg("manko_hosts").split(","):
+            h = h.strip()
+            if h and h not in hosts:
+                hosts.append(h)
         for h in API_HOSTS:
             if h not in hosts:
                 hosts.append(h)
         self._api_hosts = hosts
+        if hosts:
+            self._ls("manko_hosts", ",".join(hosts[:4]))
         return hosts
 
     def _api(self, path):
-        if path.startswith("http"):
-            urls = [path]
-        else:
-            urls = ["https://" + h + "/" + path for h in self._get_api_hosts()]
-        for url in urls:
-            body, ctype = self._open(url, api=True)
-            if not body:
-                continue
-            try:
-                obj = json.loads(body.decode("utf-8", "ignore"))
-            except Exception:
-                continue
-            if not isinstance(obj, dict):
-                return obj
-            data = obj.get("data")
-            if not data:
-                return obj
-            try:
-                raw = b91decode(str(data)).decode("utf-8", "ignore")
-                return json.loads(raw)
-            except Exception:
-                continue
+        for attempt in range(2):
+            if path.startswith("http"):
+                urls = [path]
+            else:
+                urls = ["https://" + h + "/" + path for h in self._get_api_hosts()]
+            for url in urls:
+                body, ctype = self._open(url, api=True)
+                if not body:
+                    continue
+                try:
+                    obj = json.loads(body.decode("utf-8", "ignore"))
+                except Exception:
+                    continue
+                if not isinstance(obj, dict):
+                    return obj
+                data = obj.get("data")
+                if not data:
+                    return obj
+                try:
+                    raw = b91decode(str(data)).decode("utf-8", "ignore")
+                    return json.loads(raw)
+                except Exception:
+                    continue
+            if attempt == 0:
+                # 全部域名失败：清缓存，重新抓 manko.fun 首页解析一遍当前接口域名再试
+                self._api_hosts = None
         return None
 
     def _resolve(self, embed):
