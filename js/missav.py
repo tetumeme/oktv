@@ -29,6 +29,7 @@ import json
 import re
 import time
 import uuid
+from urllib.error import HTTPError
 from urllib.parse import quote, urljoin
 from urllib.request import Request, urlopen
 
@@ -167,10 +168,10 @@ class Spider(BaseSpider):
         return self._probe_cache
 
     def _diag(self, code, url):
-        """CF 拦截时塞进卡片副标题的短诊断（要短，UI 一行只显示 ~35 字）。"""
+        """CF/异常时塞进卡片副标题的短诊断（要短，UI 一行只显示 ~35 字）。"""
         ck = self._cookie(url)
         ip, tls = self._probe()
-        return "d=%s t=%s ck=%d" % (ip, tls, len(ck))
+        return "c=%s %s t=%s ck=%d" % (code, getattr(self, "_last_path", "net"), tls, len(ck))
 
     def _hd(self, referer=None):
         return {
@@ -190,13 +191,16 @@ class Spider(BaseSpider):
         return r
 
     def _get(self, url, referer=None):
-        """返回 (http_code, text)。走 self.net（带 WebView cookie），没有 net 时退化 urllib。"""
+        """返回 (http_code, text)。
+        先走 self.net（App 的 OkHttp，带 WebView cookie）；OkHttp 失败（如 SSL 握手被断）时
+        退化到 Python 自己的 urllib（Chaquopy 的 socket/ssl，另一套 TLS 栈），照样带 WebView cookie。"""
         hd = self._hd(referer)
         self._last_err = ""
+        self._last_path = "net"
+        ck = self._cookie(url)
         net = getattr(self, "net", None)
         if net is not None:
             try:
-                ck = self._cookie(url)
                 if ck:
                     hd["Cookie"] = ck
                 r = self._req_once(net, url, hd)
@@ -214,14 +218,26 @@ class Spider(BaseSpider):
                     content = r.get("content")
                     if isinstance(content, (bytes, bytearray)):
                         content = bytes(content).decode("utf-8", "ignore")
-                    return code, str(content or "")
+                    content = str(content or "")
+                    if code or content:
+                        return code, content
             except Exception as e:
                 self._last_err = str(e)[:60]
+        self._last_path = "python"
+        if ck:
+            hd["Cookie"] = ck
         try:
             req = Request(url, headers=hd)
             with urlopen(req, timeout=20) as r:
                 return r.status, r.read().decode("utf-8", "ignore")
-        except Exception:
+        except HTTPError as e:
+            try:
+                return e.code, e.read().decode("utf-8", "ignore")
+            except Exception:
+                return e.code, ""
+        except Exception as e:
+            if not self._last_err:
+                self._last_err = "py:" + type(e).__name__
             return 0, ""
 
     @staticmethod
