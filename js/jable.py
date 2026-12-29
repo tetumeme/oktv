@@ -12,10 +12,14 @@ import html as html_lib
 import json
 import re
 import ssl
-from urllib.parse import quote, urljoin
+from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
 HOST = "https://jable01.net"
+# 这个站爱换域名：从跳转入口自动跟随到当前域名（jable.sbs -> jable.my -> jable01.net）
+ENTRY = ["https://jable.sbs/latest-updates/",
+         "https://jable.my/latest-updates/",
+         "https://jable01.net/latest-updates/"]
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36")
 
@@ -53,9 +57,11 @@ class Spider(BaseSpider):
             pass
         self._ctx = None
         self._dur = {}
+        self._host_cache = ""
 
     def init(self, extend=""):
         self._dur = {}
+        self._host_cache = ""
 
     def _ssl(self):
         if self._ctx is None:
@@ -67,6 +73,29 @@ class Spider(BaseSpider):
             except Exception:
                 self._ctx = False
         return self._ctx
+
+    def _host(self):
+        """跟随跳转入口拿到当前可用域名，缓存；全失败退回默认 jable01.net。"""
+        if self._host_cache:
+            return self._host_cache
+        ctx = self._ssl()
+        for e in ENTRY:
+            try:
+                req = Request(e, headers={"User-Agent": UA})
+                r = urlopen(req, timeout=20, context=ctx) if ctx else urlopen(req, timeout=20)
+                final = r.geturl() or ""
+                try:
+                    r.close()
+                except Exception:
+                    pass
+                u = urlsplit(final)
+                if u.scheme in ("http", "https") and u.netloc:
+                    self._host_cache = u.scheme + "://" + u.netloc
+                    return self._host_cache
+            except Exception:
+                continue
+        self._host_cache = HOST
+        return self._host_cache
 
     def _get(self, url, referer=None, timeout=25):
         hd = {"User-Agent": UA,
@@ -145,18 +174,18 @@ class Spider(BaseSpider):
         return max(nums) if nums else 1
 
     def homeContent(self, filter=None):
-        h = self._get(HOST + "/latest-updates/")
+        h = self._get(self._host() + "/latest-updates/")
         return {"class": list(CATS), "filters": {}, "list": self._cards(h)}
 
     def homeVideoContent(self):
-        h = self._get(HOST + "/latest-updates/")
+        h = self._get(self._host() + "/latest-updates/")
         return {"list": self._cards(h)}
 
     def categoryContent(self, tid, pg=1, filter=None, extend=None):
         tid = str(tid or "latest-updates").strip("/")
         page = int(pg) if str(pg).isdigit() else 1
-        url = HOST + "/" + tid + "/" + ("%d/" % page if page > 1 else "")
-        h = self._get(url, referer=HOST + "/")
+        url = self._host() + "/" + tid + "/" + ("%d/" % page if page > 1 else "")
+        h = self._get(url, referer=self._host() + "/")
         cards = self._cards(h)
         pc = self._pagecount(h, tid) if h else 1
         return {"list": cards, "page": page,
@@ -168,8 +197,8 @@ class Spider(BaseSpider):
         if not kw:
             return {"list": []}
         page = int(pg) if str(pg).isdigit() else 1
-        url = HOST + "/search/" + quote(kw) + "/" + ("?page=%d" % page if page > 1 else "")
-        h = self._get(url, referer=HOST + "/")
+        url = self._host() + "/search/" + quote(kw) + "/" + ("?page=%d" % page if page > 1 else "")
+        h = self._get(url, referer=self._host() + "/")
         cards = self._cards(h)
         return {"list": cards, "page": page, "pagecount": 999,
                 "limit": len(cards), "total": len(cards)}
@@ -178,7 +207,7 @@ class Spider(BaseSpider):
         vid = str(ids[0] if ids else "").strip()
         if not vid:
             return {"list": []}
-        h = self._get(HOST + "/videos/" + vid + "/", referer=HOST + "/")
+        h = self._get(self._host() + "/videos/" + vid + "/", referer=self._host() + "/")
         if not h:
             return {"list": []}
         tm = re.search(r'<h4[^>]*>([\s\S]{0,400}?)</h4>', h)
@@ -219,7 +248,7 @@ class Spider(BaseSpider):
         if not u:
             return {"parse": 0, "jx": 0, "playUrl": "", "url": ""}
         return {"parse": 0, "jx": 0, "playUrl": "", "url": u,
-                "header": {"User-Agent": UA, "Referer": HOST + "/"}}
+                "header": {"User-Agent": UA, "Referer": self._host() + "/"}}
 
     def isVideoFormat(self, url):
         return ".m3u8" in str(url or "").lower()

@@ -223,9 +223,9 @@
     },
     {
       "key": "Jable",
-      "name": "Jable[py] v1",
+      "name": "Jable[py] v2",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/jable.py?v=1",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/jable.py?v=2",
       "ext": "",
       "searchable": 1,
       "quickSearch": 1,
