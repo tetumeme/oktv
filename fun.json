@@ -2,9 +2,9 @@
   "sites": [
     {
       "key": "login",
-      "name": "账号管理[py] v2",
+      "name": "账号管理[py] v3",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/login.py?v=2",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/login.py?v=3",
       "ext": "",
       "searchable": 0,
       "quickSearch": 0,

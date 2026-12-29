@@ -135,7 +135,7 @@ class Spider(BaseSpider):
         """站点卡：favicon 封面，角标显示登录状态；点击进入操作列表。"""
         logged = self._logged(s)
         return {
-            "vod_id": s["key"],
+            "vod_id": "site:" + s["key"],
             "vod_name": s["name"],
             "vod_pic": _favicon(s["home"]),
             "vod_remarks": "已登录" if logged else "未登录",
@@ -190,7 +190,8 @@ class Spider(BaseSpider):
 
     def detailContent(self, ids):
         """详情页只展示状态；操作在列表层用 action 卡片完成（详情页的 web 不会弹窗）。"""
-        sid = str(ids[0] if ids else "").split(":")[0]
+        raw = str(ids[0] if ids else "")
+        sid = raw[5:] if raw.startswith("site:") else raw.split(":")[0]
         s = self._site(sid)
         if s is None:
             return {"list": []}
