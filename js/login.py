@@ -37,6 +37,7 @@ SITES = [
         "key": "missav",
         "name": "MissAV",
         "home": "https://missav.mrst.one",
+        "login_api": "/cn/api/login",
         "login_cookie": "missav_session",
         "aliases": ["https://missav.media", "https://missav.ws"],
         "desc": "登录后可同步收藏与观看记录",
@@ -187,10 +188,10 @@ class Spider(BaseSpider):
         }
 
     def _name_card(self, s):
-        """「网站名称」tab：纯网站名一行一个，点击进操作列表。"""
+        """「网站设置」tab：网站名+设置 一行一个，点击进操作列表。"""
         return {
             "vod_id": "site:" + s["key"],
-            "vod_name": s["name"],
+            "vod_name": s["name"] + " 设置",
             "vod_pic": _favicon(s["home"]),
             "vod_remarks": "已登录" if self._logged(s) else "未登录",
             "vod_tag": "folder",
@@ -214,7 +215,7 @@ class Spider(BaseSpider):
         return {
             "class": [
                 {"type_id": "all", "type_name": "总表"},
-                {"type_id": "names", "type_name": "网站名称"},
+                {"type_id": "names", "type_name": "网站设置"},
             ],
             "filters": {},
             "list": [],
@@ -264,6 +265,59 @@ class Spider(BaseSpider):
             "vod_content": "\n".join(lines),
         }]}
 
+    def _do_login(self, s):
+        try:
+            result = self.dialog({
+                "title": s["name"] + " 登录",
+                "message": "输入注册邮箱和密码登录",
+                "cancelable": True,
+                "inputs": [
+                    {"name": "email", "label": "邮箱", "type": "text", "required": True},
+                    {"name": "password", "label": "密码", "type": "password", "required": True},
+                ],
+                "buttons": [{"id": "ok", "label": "登录"}],
+            })
+        except Exception as e:
+            return {"msg": "弹窗失败：" + type(e).__name__}
+        if not result or result.get("button") != "ok":
+            return {}
+        vals = result.get("values") or {}
+        email = str(vals.get("email") or "").strip()
+        password = str(vals.get("password") or "")
+        if not email or not password:
+            return {"msg": "请填写邮箱和密码"}
+        # 登录前清掉旧 cookie（参考 missu：先 ClearCookies 再 POST）
+        self._clear_user(s)
+        for home in [s["home"]] + list(s.get("aliases", [])):
+            self._clear_domain_cookies(home)
+        try:
+            r = self.net.req(s["home"] + s.get("login_api", "/cn/api/login"), {
+                "postType": "json",
+                "data": {"email": email, "password": password, "remember": True},
+                "cookie": True,
+                "headers": {
+                    "Accept": "application/json",
+                    "User-Agent": UA,
+                    "Referer": s["home"] + "/cn/saved",
+                },
+                "timeout": 20000,
+            })
+        except Exception as e:
+            return {"msg": "请求失败：" + type(e).__name__}
+        content = (r or {}).get("content") or ""
+        try:
+            data = json.loads(content) if isinstance(content, str) else content
+        except Exception:
+            data = {}
+        user = data.get("user") if isinstance(data, dict) else None
+        if user and isinstance(user, dict):
+            name = str(user.get("name") or user.get("username")
+                       or user.get("email") or email)
+            self._save_user(s, name)
+            return {"msg": "登录成功"}
+        code = str((r or {}).get("code") or "")
+        return {"msg": "登录失败（%s），请检查账号密码" % (code or "?")}
+
     def action(self, action):
         a = str(action or "").strip()
         if ":" in a:
@@ -276,27 +330,16 @@ class Spider(BaseSpider):
         if act in ("login", "relogin"):
             if act == "relogin":
                 self._clear(s)
-            key = s.get("login_cookie")
-            # 预热：先访问一次登录页，让匿名 session 稳定下发，
-            # 避免 web 弹窗打开时「空 cookie → 下发匿名 session」被误判为登录成功而秒关
+            return self._do_login(s)
+        if act == "logout":
             try:
-                self.net.req(s["home"] + "/cn/saved", {
+                self.net.req(s["home"] + "/cn/logout", {
                     "cookie": True,
-                    "headers": {"User-Agent": UA, "Accept-Language": "zh-CN,zh;q=0.9"},
+                    "headers": {"User-Agent": UA},
                     "timeout": 15000,
                 })
             except Exception:
                 pass
-            # 记录预热后的 login_cookie 基准值（匿名 session），登录成功后 regenerate 会变化
-            if key:
-                cur = self._ck_get(self._cookie(s["home"] + "/"), key)
-                self._local_set(s["key"] + "_before", cur)
-            return {"web": {
-                "url": s["home"] + "/cn/saved",
-                "mode": "view",
-                "cookie": [{"url": s["home"] + "/", "keys": [key] if key else []}],
-            }}
-        if act == "logout":
             self._clear(s)
             return {"msg": "已退出登录：" + s["name"]}
         if act == "input":
@@ -334,10 +377,8 @@ class Spider(BaseSpider):
             for home in [s["home"]] + list(s.get("aliases", [])):
                 for k, v in pairs.items():
                     self._set_cookie(home + "/", k, v)
-            if uname:
-                self._save_user(s, uname)
-            return {"msg": ("已写入 %d 项 Cookie" % len(pairs))
-                    + (("，用户名：" + uname) if uname else "")}
+            self._save_user(s, uname or "已登录")
+            return {"msg": "已写入 %d 项 Cookie" % len(pairs)}
         if act == "copy":
             ck = self._cookie(s["home"] + "/")
             if not ck:
