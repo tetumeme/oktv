@@ -1,21 +1,21 @@
 # -*- coding: utf-8 -*-
 """账号管理（登录管理源）— 纯标准库。
 
-把各站点的登录集中在一个源里管理：
-  列表   每个站点一张卡（带网站 favicon），副标题显示登录状态
-  详情   点进站点后是操作菜单：登录 / 重新登录 / 复制CK / 退出登录
-  登录   action() 回 {"web":{url, mode:"view", cookie:[{keys}]}}，
-         FongMi 打开 WebView，监听指定 cookie 键「非空且有变化」后自动关窗，
-         cookie 落在 App 共享 CookieManager，对应源用 cookie:True 请求即带上。
-  退出   写入同名过期 cookie 覆盖（FongMi 没有「删 cookie」接口）。
-  复制   dialog 弹窗 copyable 展示。
+各站点登录集中管理：
+  列表   站点卡（favicon 封面），角标显示「未登录」或「已登录：用户名」
+  详情   点进站点是操作列表：登录 / 重新登录 / 手动填CK / 复制CK / 退出登录
+  登录   dialog 填邮箱密码 → 爬虫 POST 站点登录接口 → 拿用户名存 self.local，
+         登录 cookie（session）由 net 自动存入 WebView CookieManager，
+         对应源用 cookie:True 请求即带上。
+  退出   清 self.local 记录 + 覆盖写该域所有 cookie 为过期。
+  复制   dialog copyable 展示当前 cookie。
 
-SITES 里每项：
-  key      唯一键（也是 vod_id）
+SITES 每项：
+  key      唯一键
   name     显示名
-  url      登录页（web 打开的地址）
-  home     取 favicon / 写 cookie 用的站点根
-  keys     登录完成后写入的 cookie 键（监听这些键）
+  home     站点根（写/读 cookie 与登录接口都基于它）
+  login    登录接口路径（POST，JSON body: email/password/remember）
+  aliases  需要同步写 cookie 的镜像域
 """
 
 import json
@@ -29,24 +29,26 @@ except Exception:
             pass
 
 
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36")
+
 SITES = [
     {
         "key": "missav",
         "name": "MissAV",
-        "url": "https://missav.mrst.one/cn/saved",
         "home": "https://missav.mrst.one",
-        "keys": ["user_uuid"],
+        "login": "/cn/api/login",
         "aliases": ["https://missav.media", "https://missav.ws"],
         "desc": "登录后可同步收藏与观看记录",
     },
 ]
 
 ACTIONS = [
-    ("login", "登录", "打开登录页，登录成功后自动关闭并保存"),
-    ("relogin", "重新登录", "清除登录状态并重新打开登录页"),
-    ("input", "手动填CK", "粘贴 Cookie 串（name=value; ...）直接写入"),
-    ("copy", "复制CK", "以弹窗显示当前站点的 Cookie"),
-    ("logout", "退出登录", "清除当前站点的登录状态"),
+    ("login", "登录", "填邮箱密码登录"),
+    ("relogin", "重新登录", "清除状态后重新登录"),
+    ("input", "手动填CK", "粘贴 Cookie 串并可选填用户名"),
+    ("copy", "复制CK", "弹窗显示当前站点 Cookie"),
+    ("logout", "退出登录", "清除登录状态"),
 ]
 
 
@@ -98,9 +100,24 @@ class Spider(BaseSpider):
                 return kv[len(name) + 1:]
         return ""
 
-    def _logged(self, s):
-        ck = self._cookie(s["home"] + "/")
-        return all(self._ck_get(ck, k) for k in s["keys"])
+    def _username(self, s):
+        """登录用户名存 self.local（按 Site.key 隔离，清缓存不删）。"""
+        try:
+            return str(self.local.get(s["key"] + "_user") or "")
+        except Exception:
+            return ""
+
+    def _save_user(self, s, name):
+        try:
+            self.local.set(s["key"] + "_user", str(name or ""))
+        except Exception:
+            pass
+
+    def _clear_user(self, s):
+        try:
+            self.local.delete(s["key"] + "_user")
+        except Exception:
+            pass
 
     def _set_cookie(self, url, name, value, max_age=None):
         """写 cookie；max_age=0 表示过期（等价于删除）。"""
@@ -116,36 +133,34 @@ class Spider(BaseSpider):
         except Exception:
             return False
 
-    def _sync(self, s):
-        """登录成功后把登录键同步写到各镜像域（cookie 按域隔离，MissAV 源按 host 回退链请求）。"""
-        ck = self._cookie(s["home"] + "/")
-        for k in s["keys"]:
-            v = self._ck_get(ck, k)
-            if not v:
-                continue
-            for a in s.get("aliases", []):
-                self._set_cookie(a + "/", k, v)
+    def _clear_domain_cookies(self, home):
+        """清掉某域下所有 cookie（覆盖为过期）。"""
+        ck = self._cookie(home + "/")
+        for kv in str(ck or "").split(";"):
+            kv = kv.strip()
+            if "=" in kv:
+                k = kv.split("=", 1)[0].strip()
+                if k:
+                    self._set_cookie(home + "/", k, "", 0)
 
     def _clear(self, s):
+        self._clear_user(s)
         for home in [s["home"]] + list(s.get("aliases", [])):
-            for k in s["keys"]:
-                self._set_cookie(home + "/", k, "", 0)
+            self._clear_domain_cookies(home)
 
     def _card(self, s):
-        """站点卡：favicon 封面，角标显示登录状态；点击进入操作列表。"""
-        logged = self._logged(s)
+        name = self._username(s)
         return {
             "vod_id": "site:" + s["key"],
             "vod_name": s["name"],
             "vod_pic": _favicon(s["home"]),
-            "vod_remarks": "已登录" if logged else "未登录",
+            "vod_remarks": ("已登录：" + name) if name else "未登录",
             "vod_content": s.get("desc", ""),
             "vod_tag": "folder",
             "style": {"type": "rect", "ratio": 1.0},
         }
 
     def _op_card(self, s, act, name, desc):
-        """操作卡：带 action 字段，点击直接触发 action()（返回 web 时由 App 弹窗）。"""
         return {
             "vod_id": s["key"] + ":" + act,
             "vod_name": name,
@@ -158,8 +173,6 @@ class Spider(BaseSpider):
     # ---------- 入口 ----------
 
     def homeContent(self, filter=None):
-        for s in SITES:
-            self._sync(s)
         return {
             "class": [{"type_id": "all", "type_name": "站点"}],
             "filters": {},
@@ -189,26 +202,72 @@ class Spider(BaseSpider):
                          if kw in s["name"].lower() or kw in s["key"].lower()]}
 
     def detailContent(self, ids):
-        """详情页只展示状态；操作在列表层用 action 卡片完成（详情页的 web 不会弹窗）。"""
         raw = str(ids[0] if ids else "")
         sid = raw[5:] if raw.startswith("site:") else raw.split(":")[0]
         s = self._site(sid)
         if s is None:
             return {"list": []}
-        logged = self._logged(s)
+        name = self._username(s)
         ck = self._cookie(s["home"] + "/")
-        lines = ["状态：" + ("已登录" if logged else "未登录"),
-                 "登录键：" + ", ".join(s["keys"]),
+        lines = ["状态：" + (("已登录：" + name) if name else "未登录"),
                  "Cookie 长度：%d" % len(ck)]
-        if not logged and ck:
-            lines.append("有 Cookie 但缺登录键，可能需要重新登录")
         return {"list": [{
             "vod_id": sid,
             "vod_name": s["name"],
             "vod_pic": _favicon(s["home"]),
-            "vod_remarks": "已登录" if logged else "未登录",
+            "vod_remarks": ("已登录：" + name) if name else "未登录",
             "vod_content": "\n".join(lines),
         }]}
+
+    # ---------- 登录（dialog 填账号密码 → POST 登录接口） ----------
+
+    def _do_login(self, s):
+        try:
+            result = self.dialog({
+                "title": s["name"] + " 登录",
+                "message": "输入注册邮箱和密码登录",
+                "cancelable": True,
+                "inputs": [
+                    {"name": "email", "label": "邮箱", "type": "text", "required": True},
+                    {"name": "password", "label": "密码", "type": "password", "required": True},
+                ],
+                "buttons": [{"id": "ok", "label": "登录"}],
+            })
+        except Exception as e:
+            return {"msg": "弹窗失败：" + type(e).__name__}
+        if not result or result.get("button") != "ok":
+            return {}
+        vals = result.get("values") or {}
+        email = str(vals.get("email") or "").strip()
+        password = str(vals.get("password") or "")
+        if not email or not password:
+            return {"msg": "请填写邮箱和密码"}
+        try:
+            r = self.net.req(s["home"] + s["login"], {
+                "postType": "json",
+                "data": {"email": email, "password": password, "remember": True},
+                "cookie": True,
+                "headers": {
+                    "Accept": "application/json",
+                    "User-Agent": UA,
+                    "Referer": s["home"] + "/cn/saved",
+                },
+                "timeout": 20000,
+            })
+        except Exception as e:
+            return {"msg": "请求失败：" + type(e).__name__}
+        content = (r or {}).get("content") or ""
+        try:
+            data = json.loads(content) if isinstance(content, str) else content
+        except Exception:
+            data = {}
+        user = (data.get("data") or {}).get("user") if isinstance(data, dict) else None
+        if user and isinstance(user, dict):
+            username = str(user.get("username") or user.get("name")
+                           or user.get("email") or email)
+            self._save_user(s, username)
+            return {"msg": "登录成功：" + username}
+        return {"msg": "登录失败，请检查账号密码"}
 
     def action(self, action):
         a = str(action or "").strip()
@@ -219,14 +278,11 @@ class Spider(BaseSpider):
         s = self._site(sid)
         if s is None or not act:
             return {}
-        if act in ("login", "relogin"):
-            if act == "relogin":
-                self._clear(s)
-            return {"web": {
-                "url": s["url"],
-                "mode": "view",
-                "cookie": [{"url": s["home"] + "/", "keys": list(s["keys"])}],
-            }}
+        if act == "login":
+            return self._do_login(s)
+        if act == "relogin":
+            self._clear(s)
+            return self._do_login(s)
         if act == "logout":
             self._clear(s)
             return {"msg": "已退出登录：" + s["name"]}
@@ -234,20 +290,21 @@ class Spider(BaseSpider):
             try:
                 result = self.dialog({
                     "title": s["name"] + " 手动填CK",
-                    "message": "粘贴 Cookie 串，格式 name=value; name2=value2",
+                    "message": "粘贴 Cookie 串（name=value; name2=value2），用户名可选",
                     "cancelable": True,
-                    "inputs": [{
-                        "name": "ck", "label": "Cookie", "type": "textarea",
-                        "required": True,
-                        "helperText": "登录键：" + ", ".join(s["keys"]),
-                    }],
+                    "inputs": [
+                        {"name": "ck", "label": "Cookie", "type": "textarea", "required": True},
+                        {"name": "user", "label": "用户名（可选）", "type": "text"},
+                    ],
                     "buttons": [{"id": "ok", "label": "写入"}],
                 })
             except Exception as e:
                 return {"msg": "弹窗失败：" + type(e).__name__}
             if not result or result.get("button") != "ok":
                 return {}
-            text = str((result.get("values") or {}).get("ck") or "").strip()
+            vals = result.get("values") or {}
+            text = str(vals.get("ck") or "").strip()
+            uname = str(vals.get("user") or "").strip()
             if not text:
                 return {"msg": "未填写 Cookie"}
             pairs = {}
@@ -261,13 +318,13 @@ class Spider(BaseSpider):
                     pairs[k] = v
             if not pairs:
                 return {"msg": "没有解析到 name=value"}
-            missing = [k for k in s["keys"] if k not in pairs]
             for home in [s["home"]] + list(s.get("aliases", [])):
                 for k, v in pairs.items():
                     self._set_cookie(home + "/", k, v)
-            if missing:
-                return {"msg": "已写入 %d 项，但缺登录键 %s" % (len(pairs), ", ".join(missing))}
-            return {"msg": "已写入 %d 项 Cookie" % len(pairs)}
+            if uname:
+                self._save_user(s, uname)
+            return {"msg": ("已写入 %d 项 Cookie" % len(pairs))
+                    + (("，用户名：" + uname) if uname else "")}
         if act == "copy":
             ck = self._cookie(s["home"] + "/")
             if not ck:
@@ -280,7 +337,7 @@ class Spider(BaseSpider):
                     "cancelable": True,
                     "buttons": [{"id": "ok", "label": "确定"}],
                 })
-            except Exception as e:
+            except Exception:
                 return {"msg": ck}
             return {}
         return {}
