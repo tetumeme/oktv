@@ -134,6 +134,21 @@ class Spider(BaseSpider):
                 pass
         return UA_FALLBACK
 
+    def _cookie(self, url):
+        net = getattr(self, "net", None)
+        if net is None:
+            return ""
+        try:
+            return str(net.getCookie(url) or "")
+        except Exception:
+            return ""
+
+    def _diag(self, code, url):
+        """CF 拦截时塞进卡片副标题的诊断：HTTP 码 / WebView cookie 长度 / cf_clearance 有无 / UA 尾。"""
+        ck = self._cookie(url)
+        return "code=%s ck=%d cf=%s ua=%s" % (
+            code, len(ck), "Y" if "cf_clearance" in ck else "N", self._ua()[-28:])
+
     def _hd(self, referer=None):
         return {
             "User-Agent": self._ua(),
@@ -148,6 +163,9 @@ class Spider(BaseSpider):
         net = getattr(self, "net", None)
         if net is not None:
             try:
+                ck = self._cookie(url)
+                if ck:
+                    hd["Cookie"] = ck
                 r = net.req(url, {"headers": hd, "cookie": True, "timeout": 20000})
                 code, content = 0, ""
                 if isinstance(r, dict):
@@ -271,11 +289,13 @@ class Spider(BaseSpider):
         result = {"class": classes, "filters": filters, "list": []}
         code, h = self._get(HOST + "/cn/new")
         if self._blocked(code, h):
-            result["list"] = [self._verify_card("需要先在网页里完成 CF 验证")]
+            result["list"] = [self._verify_card(
+                "需过 CF | " + self._diag(code, HOST + "/cn/new"))]
             return result
         cards = self._cards(h)
         if not cards:
-            result["list"] = [self._verify_card("列表为空，可能被 CF 拦截")]
+            result["list"] = [self._verify_card(
+                "列表为空 | " + self._diag(code, HOST + "/cn/new"))]
             return result
         result["list"] = cards
         return result
@@ -297,9 +317,10 @@ class Spider(BaseSpider):
         except Exception:
             page = 1
         tid = str(tid or "new").strip()
-        code, h = self._get(self._cat_url(tid, page, extend))
+        url = self._cat_url(tid, page, extend)
+        code, h = self._get(url)
         if self._blocked(code, h):
-            return {"list": [self._verify_card("CF 验证已过期，点此重新验证")],
+            return {"list": [self._verify_card("需过 CF | " + self._diag(code, url))],
                     "page": page, "pagecount": page, "limit": 1, "total": 1}
         cards = self._cards(h)
         pc = max(self._pagecount(h), page)
@@ -385,7 +406,7 @@ class Spider(BaseSpider):
             cards = self._recombee_search(kw) if page == 1 else []
             if cards:
                 return {"list": cards, "page": 1, "pagecount": 1, "limit": len(cards)}
-            return {"list": [self._verify_card("CF 验证已过期，点此重新验证")],
+            return {"list": [self._verify_card("需过 CF | " + self._diag(code, url))],
                     "page": page, "pagecount": page}
         cards = self._cards(h)
         pc = self._pagecount(h) or (page + 1 if len(cards) >= 12 else page)
