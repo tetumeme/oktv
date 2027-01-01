@@ -10,6 +10,8 @@ x-index-auth=authed 再跳 /enter）；源里不走 /enter，带 cookie 直接�
         vst: 1=发布日期排序 2=磁链更新排序
         （裸 /?page=N 不带 vft 在部分镜像返回空列表，所有分类一律带 vft；
           「最近更新」= vft=1&vst=2，与原来的「磁链更新」同一个列表，故合并）
+        type_id 不能用 "home"：FongMi 的 TypeFragment.isHome() 把 typeId=="home"
+        当首页推荐 tab，只取 homeContent.list（本源为空），不调 categoryContent。
 排行  /rankings/movies?p=daily|weekly|monthly&t=censored|western|anime
         （t=uncensored、fc2 要登录，跳过）
 搜索  /search?q=xxx&page=N
@@ -50,7 +52,7 @@ FAST_TTL = 12 * 3600  # 优选测速结果缓存 12h
 
 # type_id → (显示名, 路径模板（%d = 页码）)
 CATS = [
-    ("home", "最近更新", "/?vft=1&vst=2&page=%d"),
+    ("latest", "最近更新", "/?vft=1&vst=2&page=%d"),
     ("release", "最新发布", "/?vft=1&vst=1&page=%d"),
     ("sub", "含字幕", "/?vft=2&page=%d"),
     ("review", "含短评", "/?vft=3&page=%d"),
@@ -468,9 +470,9 @@ class Spider(BaseSpider):
         return {"list": []}
 
     def categoryContent(self, tid, pg=1, filter=None, extend=None):
-        tid = str(tid or "home")
+        tid = str(tid or "latest")
         page = int(pg) if str(pg).isdigit() else 1
-        fmt = PATH_MAP.get(tid) or PATH_MAP["home"]
+        fmt = PATH_MAP.get(tid) or PATH_MAP["latest"]
         h = self._get(fmt % page)
         cards = self._cards(h)
         if not h:
