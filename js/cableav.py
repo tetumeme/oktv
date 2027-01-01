@@ -236,6 +236,17 @@ class Spider(BaseSpider):
 
     # ---------- 列表 ----------
 
+    def _fixpic(self, u):
+        """图床修正：lirober.com 已不提供图片（返回 tip.ts 占位），
+        统一改走站内 /uploads/ 相对路径。"""
+        u = str(u or "").strip()
+        if not u:
+            return u
+        m = re.match(r"https?://[^/]+(/uploads/.+)$", u)
+        if m:
+            return (self._host or SEED[0]) + m.group(1)
+        return u
+
     def _cards(self, h):
         out, seen = [], set()
         s = str(h or "")
@@ -262,6 +273,7 @@ class Spider(BaseSpider):
                 pm = re.search(r'<img[^>]+src="([^"]+)"', seg)
                 if pm and "placeholder" not in pm.group(1):
                     pic = html_lib.unescape(pm.group(1))
+            pic = self._fixpic(pic)
             dur = ""
             dm = re.search(r'duration-text[^>]*>([^<]+)<', seg)
             if dm:
@@ -322,6 +334,7 @@ class Spider(BaseSpider):
                 thumb = str(v.get("thumb") or "")
                 if thumb.startswith("/"):
                     thumb = base + thumb
+                thumb = self._fixpic(thumb)
                 out.append({
                     "vod_id": vid,
                     "vod_name": str(v.get("title") or vid),
@@ -385,6 +398,7 @@ class Spider(BaseSpider):
                 embed = em.group(1)
         if embed.startswith("/"):
             embed = (self._host or SEED[0]) + embed
+        thumb = self._fixpic(thumb)
 
         facts = {}
         for m in re.finditer(r"<dt[^>]*>([\s\S]*?)</dt>\s*<dd[^>]*>([\s\S]*?)</dd>", h):

@@ -67,9 +67,9 @@
     },
     {
       "key": "cableav",
-      "name": "CableAV[py] v1",
+      "name": "CableAV[py] v2",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/cableav.py?v=1",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/cableav.py?v=2",
       "ext": "",
       "searchable": 1,
       "quickSearch": 1,
