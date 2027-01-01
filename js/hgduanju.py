@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""黄果短剧（hgduanju1.net）自建源 — 纯标准库。
+"""黄果短剧（hgduanju2.net，x99dh 发布页「黄果短剧」条目全镜像）自建源 — 纯标准库。
 
 站点结构（2026-12-29 实测）：
   HTML 页面有 x-index-auth 拦截页，但 JSON 接口不需要 cookie：
@@ -19,7 +19,8 @@ import struct
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
-HOST = "https://hgduanju1.net"
+HOST = "https://hgduanju2.net"
+HOSTS = ["https://hgduanju2.net", "https://hgduanju2.com", "https://hgduanju1.net", "https://hgduanju1.com"]
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36")
 # 站点的 CryptoImageProtocol 配置：AES-128-CBC（key/iv 是 16 字节 ASCII 串），与 cg51 同一套协议
@@ -203,10 +204,31 @@ class Spider(BaseSpider):
             pass
         self._ctx = None
         self._icache = {}
+        self._host = ""
 
     def init(self, extend=""):
         self._ctx = None
         self._icache = {}
+        self._host = ""
+
+    def _h(self):
+        if self._host:
+            return self._host
+        try:
+            v = self.local.get("last_host")
+            if v:
+                self._host = str(v)
+                return self._host
+        except Exception:
+            pass
+        return HOST
+
+    def _set_h(self, b):
+        self._host = b
+        try:
+            self.local.set("last_host", b)
+        except Exception:
+            pass
 
     def _ssl(self):
         if self._ctx is None:
@@ -223,7 +245,7 @@ class Spider(BaseSpider):
         hd = {
             "User-Agent": UA,
             "Accept": "application/json, text/plain, */*",
-            "Referer": HOST + "/",
+            "Referer": self._h() + "/",
             "X-Requested-With": "XMLHttpRequest",
         }
         if headers:
@@ -245,7 +267,7 @@ class Spider(BaseSpider):
             return ""
 
     def _open_bytes(self, url, timeout=25):
-        hd = {"User-Agent": UA, "Referer": HOST + "/", "Accept": "*/*"}
+        hd = {"User-Agent": UA, "Referer": self._h() + "/", "Accept": "*/*"}
         try:
             req = Request(url, headers=hd)
             ctx = self._ssl()
@@ -272,7 +294,14 @@ class Spider(BaseSpider):
             return u
 
     def _api(self, path):
-        txt = self._open(HOST + path)
+        txt = ""
+        base = self._h()
+        for b in [base] + [x for x in HOSTS if x != base]:
+            txt = self._open(b + path)
+            if txt:
+                if b != base:
+                    self._set_h(b)
+                break
         if not txt:
             return None
         try:
@@ -488,10 +517,10 @@ class Spider(BaseSpider):
         vid, _, ep = raw.partition(":")
         if not vid or not ep:
             return {"parse": 0, "jx": 0, "playUrl": "", "url": ""}
-        url = "%s/api/videos/%s/episodes/%s/playback" % (HOST, quote(vid), quote(ep))
+        url = "%s/api/videos/%s/episodes/%s/playback" % (self._h(), quote(vid), quote(ep))
         txt = self._open(url, data=b"{}", headers={
             "Content-Type": "application/json",
-            "Referer": "%s/video/%s/" % (HOST, vid),
+            "Referer": "%s/video/%s/" % (self._h(), vid),
         })
         u = ""
         try:
@@ -504,7 +533,7 @@ class Spider(BaseSpider):
         if not u:
             return {"parse": 0, "jx": 0, "playUrl": "", "url": ""}
         return {"parse": 0, "jx": 0, "playUrl": "", "url": u,
-                "header": {"User-Agent": UA, "Referer": HOST + "/"}}
+                "header": {"User-Agent": UA, "Referer": self._h() + "/"}}
 
     def isVideoFormat(self, url):
         return ".m3u8" in str(url or "").lower()
