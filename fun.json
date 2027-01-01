@@ -434,9 +434,9 @@
     },
     {
       "key": "javdb",
-      "name": "JavDB[py] v2",
+      "name": "JavDB[py] v3",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/javdb.py?v=2",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/javdb.py?v=3",
       "ext": "",
       "searchable": 1,
       "quickSearch": 1,

@@ -1,13 +1,15 @@
 # -*- coding: utf-8 -*-
-"""JavDB（javdb01.net 等无 CF 镜像）自建源 v1 — 纯标准库。
+"""JavDB（javdb 无 CF 镜像）自建源 v3 — 纯标准库。
 
-镜像站无 Cloudflare；首页 / 会先出「继续访问」跳转页（HTTP 500），
-点击后 JS 写 cookie x-index-auth=authed 再跳 /enter；
-所有请求直接带 Cookie: x-index-auth=authed; locale=zh 即可。
+镜像站无 Cloudflare；裸 / 会先出「继续访问」跳转页（HTTP 500，点击后写 cookie
+x-index-auth=authed 再跳 /enter）；源里不走 /enter，带 cookie 直接打 /?locale=zh。
+所有镜像同为 x99dh 发布域下的同一站群（发布页「成人影片数据库」条目）。
 
-列表  /?page=N[&vft=..&vst=..]
+列表  /?vft=..&vst=..&page=N
         vft: 0=全部 1=含磁链 2=含字幕 3=含短评
         vst: 1=发布日期排序 2=磁链更新排序
+        （裸 /?page=N 不带 vft 在部分镜像返回空列表，所有分类一律带 vft；
+          「最近更新」= vft=1&vst=2，与原来的「磁链更新」同一个列表，故合并）
 排行  /rankings/movies?p=daily|weekly|monthly&t=censored|western|anime
         （t=uncensored、fc2 要登录，跳过）
 搜索  /search?q=xxx&page=N
@@ -38,8 +40,9 @@ from urllib.request import Request, urlopen
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 COOKIE = "x-index-auth=authed; locale=zh"
-SEED = ["https://javdb01.net", "https://javdb.pw",
-        "https://javdb.com", "https://javdb586.com"]
+SEED = ["https://javdb02.com", "https://javdb01.net", "https://javdb.pw",
+        "https://javdb.nl", "https://javdb1.art", "https://javdb1.sbs",
+        "https://javdb1.top", "https://javdb.sbs", "https://javdb.icu"]
 # 域名发布页（x99dh 导航：GitHub Pages 每天多次从 source.url 同步；另两个是同一份镜像）
 PUBLISH = ["https://x99dh.github.io/", "https://99dh.ws/", "https://99dh.site/"]
 PUB_TTL = 12 * 3600  # 发布页域名池缓存 12h
@@ -47,8 +50,7 @@ FAST_TTL = 12 * 3600  # 优选测速结果缓存 12h
 
 # type_id → (显示名, 路径模板（%d = 页码）)
 CATS = [
-    ("home", "最近更新", "/?page=%d"),
-    ("magnet", "磁链更新", "/?vft=1&vst=2&page=%d"),
+    ("home", "最近更新", "/?vft=1&vst=2&page=%d"),
     ("release", "最新发布", "/?vft=1&vst=1&page=%d"),
     ("sub", "含字幕", "/?vft=2&page=%d"),
     ("review", "含短评", "/?vft=3&page=%d"),
@@ -351,7 +353,7 @@ class Spider(BaseSpider):
             return 0, ""
 
     def _probe(self, base):
-        for path in ("/?locale=zh", "/enter"):
+        for path in ("/?locale=zh",):
             code, h = self._fetch(base + path)
             if not self._bad(h):
                 return h
