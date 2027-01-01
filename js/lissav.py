@@ -2,7 +2,7 @@
 """LissAV / LissAV国产区（madou8 站群）自建源 — 纯标准库。
 
 同一个站的两个频道，fun.json 里用 ext 区分：
-  ext 空 / "asian" -> /asian/zh-CN    （日本区，列表封面横图 cover.jpg）
+  ext 空 / "asian" -> /asian/zh-CN    （日本区，列表封面横图 cover-n.jpg）
   ext "domestic"   -> /domestic/zh-CN （国产区，竖版封面 cover.jpg）
 
 列表  /{zone}/videos/{new-releases|recent|hot/today|hot/week|hot/month}/page/N
@@ -294,6 +294,20 @@ class Spider(BaseSpider):
         src = DOMESTIC_GENRES if self._zone == "domestic" else ASIAN_GENRES
         return BASE_CATS, src
 
+    def _fixpic(self, u):
+        """封面修正：站点已把 cover.jpg 换成「迁移至 9527.men」公告图，
+        日本区高清封面在 cover-n.jpg；spic2/spic3 旧图床整体 302 到公告图，
+        换到仍可用的 imgcdn10 同路径。国产区（storage-x527）的 cover.jpg 正常，不动。"""
+        u = str(u or "")
+        if not u or self._zone != "asian":
+            return u
+        if u.endswith("/cover.jpg"):
+            u = u[:-len("cover.jpg")] + "cover-n.jpg"
+        m = re.match(r"https?://spic\d+-[0-9A-Za-z.]+\.vcwinford\.cc(/.*)$", u)
+        if m:
+            u = "https://imgcdn10.vcwinford.cc" + m.group(1)
+        return u
+
     def _cards(self, h):
         out, seen = [], set()
         s = str(h or "")
@@ -315,7 +329,8 @@ class Spider(BaseSpider):
             im = re.search(r'<img[^>]+src="([^"]+)"', seg)
             pic = html_lib.unescape(im.group(1)) if im else ""
             if self._zone == "asian" and pic:
-                pic = pic.replace("cover-t.jpg", "cover.jpg")
+                pic = pic.replace("cover-t.jpg", "cover-n.jpg")
+            pic = self._fixpic(pic)
             if pic.startswith("//"):
                 pic = "https:" + pic
             dur = ""
@@ -445,6 +460,7 @@ class Spider(BaseSpider):
         if not pic:
             om = re.search(r'<meta property="og:image" content="([^"]+)"', h)
             pic = html_lib.unescape(om.group(1)) if om else ""
+        pic = self._fixpic(pic)
         um = re.search(r'var videoUid = "([^"]+)"', h)
         uid = um.group(1) if um else vid
 

@@ -28,9 +28,9 @@
     },
     {
       "key": "lissav",
-      "name": "LissAV[py] v1",
+      "name": "LissAV[py] v2",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/lissav.py?v=1",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/lissav.py?v=2",
       "ext": "",
       "searchable": 1,
       "quickSearch": 1,
@@ -41,9 +41,9 @@
     },
     {
       "key": "lissav_cn",
-      "name": "LissAV国产区[py] v1",
+      "name": "LissAV国产区[py] v2",
       "type": 3,
-      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/lissav.py?v=1",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/lissav.py?v=2",
       "ext": "domestic",
       "searchable": 1,
       "quickSearch": 1,
