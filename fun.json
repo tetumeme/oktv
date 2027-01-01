@@ -433,15 +433,17 @@
       "ext": "null$$$https://www.javbus.com$$$proxy"
     },
     {
-      "key": "csp_JavDb",
-      "name": "JavDb[jar]",
+      "key": "javdb",
+      "name": "JavDB[py] v2",
       "type": 3,
-      "api": "csp_JavDb",
+      "api": "https://raw.githubusercontent.com/tetumeme/oktv/main/js/javdb.py?v=2",
+      "ext": "",
       "searchable": 1,
       "quickSearch": 1,
-      "filterable": 1,
-      "changeable": 0,
-      "ext": "null$$$https://www.javdb.com$$$proxy"
+      "style": {
+        "type": "rect",
+        "ratio": 1.78
+      }
     },
     {
       "key": "csp_Netflav",
